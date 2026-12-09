@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Empréstimos</title>
 <meta name="theme-color" content="#0b6b52">
-<meta name="app-version" content="2026.12.09-3">
+<meta name="app-version" content="2026.12.09-4">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -126,9 +126,10 @@ form{display:flex;flex-direction:column;gap:12px}
     <div class="f"><label for="nome" id="lNome">Nome da pessoa</label><input id="nome" autocomplete="off" required maxlength="80"></div>
     <div class="f" id="fCpf"><label for="cpf">CPF <small>(opcional)</small></label><input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14"></div>
     <div class="f" id="fZap"><label for="zap">WhatsApp da pessoa <small>(opcional, para cobrar)</small></label><input id="zap" type="tel" inputmode="tel" autocomplete="off" placeholder="(11) 90000-0000" maxlength="20"></div>
+    <div class="f" id="fEnd"><label for="endereco">Endereço <small>(opcional)</small></label><input id="endereco" autocomplete="off" maxlength="160" placeholder="Rua, número, bairro"></div>
     <div class="row">
       <div class="f"><label for="valor" id="lValor">Valor emprestado (R$)</label><input id="valor" inputmode="decimal" placeholder="0,00" required></div>
-      <div class="f"><label for="data" id="lData">Data do empréstimo</label><input id="data" readonly aria-describedby="dataHint"><small id="dataHint">Automática: dia do registro</small></div>
+      <div class="f"><label for="data" id="lData">Data do empréstimo</label><input id="data" type="date" required aria-describedby="dataHint"><small id="dataHint">Já vem com hoje. Toque para mudar.</small></div>
     </div>
     <div class="f" id="fTem" hidden><span class="lab" id="lTem">Tem juros?</span>
       <div class="seg two" role="radiogroup" aria-labelledby="lTem">
@@ -156,6 +157,19 @@ form{display:flex;flex-direction:column;gap:12px}
       <small>Só os juros: paga os juros em cada vencimento e o capital continua.</small>
     </div>
     </div>
+    <div class="f"><label for="garantia">Garantia</label>
+      <select id="garantia">
+        <option value="">Sem garantia</option>
+        <option>Documento de carro</option>
+        <option>Documento de moto</option>
+        <option>Documento de casa</option>
+        <option>Celular</option>
+        <option>Relógio</option>
+        <option>Tênis</option>
+        <option value="outros">Outros</option>
+      </select>
+    </div>
+    <div class="f" id="fGarOutro" hidden><label for="garOutro">Qual é a garantia?</label><input id="garOutro" autocomplete="off" maxlength="80" placeholder="Escreva o que foi deixado como garantia"></div>
     <div class="f"><label for="venc">Data de pagamento</label><input id="venc" type="date" required></div>
     <div class="total" aria-live="polite"><span id="totalLab">Valor a ser pago</span><strong id="totalVal">R$ 0,00</strong></div>
     <p class="msg" id="msg" role="alert"></p>
@@ -228,7 +242,7 @@ form{display:flex;flex-direction:column;gap:12px}
     $('tabRec').setAttribute('aria-selected',m==='receber'?'true':'false');$('tabDev').setAttribute('aria-selected',m==='devo'?'true':'false');
     $('hNovo').textContent=t.novo;$('lNome').textContent=t.nome;$('lValor').textContent=t.valor;$('lData').textContent=t.data;$('salvar').textContent=t.btn;$('hLista').textContent=t.lista;
     $('lEmp').textContent=t.emp;$('lRec').textContent=t.rec;$('lAtr').textContent=t.atr;$('lPago').textContent=t.pago;
-    $('fCpf').hidden=m==='devo';$('fZap').hidden=m==='devo';$('fTem').hidden=m==='receber';$('boxJuros').hidden=!temJuros();
+    $('fCpf').hidden=m==='devo';$('fZap').hidden=m==='devo';$('fEnd').hidden=m==='devo';$('fTem').hidden=m==='receber';$('boxJuros').hidden=!temJuros();
     $('msg').textContent='';syncFilters();preview();render();
   }
   var brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
@@ -286,6 +300,8 @@ form{display:flex;flex-direction:column;gap:12px}
       item(dl,tx.data,fmtData(l.data));
       item(dl,'Juros',l.taxa>0?String(l.taxa).replace('.',',')+'% '+ROT[l.periodo]+(l.regime==='composto'?' (compostos)':''):'Sem juros');
       item(dl,'Data de pagamento',fmtData(l.vencimento));
+      if(l.garantia)item(dl,'Garantia',l.garantia);
+      if(l.endereco)item(dl,'Endereço',l.endereco);
       var sj=soJuros(l)&&!l.pago;
       item(dl,l.pago?'Valor pago':sj?'Juros a pagar':tx.cPagar,brl.format(l.pago&&l.valorPago!=null?l.valorPago:devido(l)),true);
       if(late)item(dl,sj?'Juros hoje, com atraso':'Valor hoje, com atraso',brl.format(valorHoje(l)),true);
@@ -314,10 +330,14 @@ form{display:flex;flex-direction:column;gap:12px}
     e.textContent=!loaded&&col!==false?'Carregando…':cur.length===0?tx.vazio:'Nada neste filtro.';
   }
 
+  var dataEdit=false;
+  $('garantia').addEventListener('change',function(){$('fGarOutro').hidden=this.value!=='outros';if(this.value==='outros')$('garOutro').focus()});
   function preview(){
-    var v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,per=document.querySelector('input[name=periodo]:checked').value,hj=hojeISO();
-    $('data').value=fmtData(hj);
-    var ok=v>0&&t>=0&&ve&&dias(hj,ve)>=0;
+    var v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,per=document.querySelector('input[name=periodo]:checked').value,hoje=hojeISO();
+    if(!dataEdit||!$('data').value)$('data').value=hoje;
+    $('data').max=hoje;
+    var hj=$('data').value;$('venc').min=hj;
+    var ok=v>0&&t>=0&&ve&&dias(hj,hoje)>=0&&dias(hj,ve)>=0;
     var sj=temJuros()&&$('fJuros').checked&&t>0, tot=ok?calc(v,t,per,$('regime').value,hj,ve):0;
     $('totalVal').textContent=brl.format(ok&&sj?r2(tot-v):tot);
     $('totalLab').textContent=ok?(sj?'Juros a pagar em ':'Valor a ser pago em ')+fmtData(ve)+' ('+dias(hj,ve)+' dias)'+(sj?'. O capital de '+brl.format(v)+' continua.':''):'Valor a ser pago';
@@ -327,8 +347,8 @@ form{display:flex;flex-direction:column;gap:12px}
   function status(t,err){var s=$('status');s.textContent=t;s.className='status'+(err?' err':'')}
   function fail(e){status('Não foi possível salvar. Verifique a conexão e tente de novo.',true);console.error(e)}
 
-  function toRow(l){return {id:l.id,tipo:l.tipo||'receber',nome:l.nome,cpf:l.cpf||null,zap:l.zap||null,valor:l.valor,data:l.data,periodo:l.periodo,taxa:l.taxa,regime:l.regime,forma:l.forma||'total',base:l.base||null,vencimento:l.vencimento,pago:!!l.pago,pago_em:l.pagoEm||null,valor_pago:l.valorPago==null?null:l.valorPago,juros_recebidos:l.jurosRecebidos||0}}
-  function fromRow(r){return {id:r.id,tipo:r.tipo,nome:r.nome,cpf:r.cpf||'',zap:r.zap||'',valor:+r.valor,data:r.data,periodo:r.periodo,taxa:+r.taxa,regime:r.regime,forma:r.forma,base:r.base,vencimento:r.vencimento,pago:!!r.pago,pagoEm:r.pago_em,valorPago:r.valor_pago==null?null:+r.valor_pago,jurosRecebidos:+r.juros_recebidos||0}}
+  function toRow(l){return {id:l.id,tipo:l.tipo||'receber',nome:l.nome,cpf:l.cpf||null,zap:l.zap||null,garantia:l.garantia||null,endereco:l.endereco||null,valor:l.valor,data:l.data,periodo:l.periodo,taxa:l.taxa,regime:l.regime,forma:l.forma||'total',base:l.base||null,vencimento:l.vencimento,pago:!!l.pago,pago_em:l.pagoEm||null,valor_pago:l.valorPago==null?null:l.valorPago,juros_recebidos:l.jurosRecebidos||0}}
+  function fromRow(r){return {id:r.id,tipo:r.tipo,nome:r.nome,cpf:r.cpf||'',zap:r.zap||'',garantia:r.garantia||'',endereco:r.endereco||'',valor:+r.valor,data:r.data,periodo:r.periodo,taxa:+r.taxa,regime:r.regime,forma:r.forma,base:r.base,vencimento:r.vencimento,pago:!!r.pago,pagoEm:r.pago_em,valorPago:r.valor_pago==null?null:+r.valor_pago,jurosRecebidos:+r.juros_recebidos||0}}
   function uuid(){
     if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)});
@@ -360,21 +380,23 @@ form{display:flex;flex-direction:column;gap:12px}
 
   $('form').addEventListener('submit',function(ev){
     ev.preventDefault();
-    var nome=$('nome').value.trim(),v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,hj=hojeISO(),cpf=modo==='receber'?$('cpf').value.trim():'',zap=modo==='receber'?$('zap').value.replace(/\D/g,''):'',m='';
+    var nome=$('nome').value.trim(),v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,hoje=hojeISO(),hj=(dataEdit&&$('data').value)?$('data').value:hoje,cpf=modo==='receber'?$('cpf').value.trim():'',zap=modo==='receber'?$('zap').value.replace(/\D/g,''):'',m='';
     if(!nome)m=T[modo].eNome;
     else if(cpf&&cpf.replace(/\D/g,'').length!==11)m='O CPF precisa ter 11 números, ou deixe em branco.';
+    else if($('garantia').value==='outros'&&!$('garOutro').value.trim())m='Escreva qual é a garantia.';
     else if(zap&&(zap.length<10||zap.length>13))m='Confira o WhatsApp: use DDD e número, ou deixe em branco.';
     else if(!(v>0))m=T[modo].eValor;
     else if(!(t>=0))m='Digite a porcentagem de juros.';
     else if(!ve)m='Escolha a data de pagamento.';
-    else if(dias(hj,ve)<0)m='A data de pagamento não pode ser antes de hoje.';
+    else if(dias(hj,hoje)<0)m='A data do empréstimo não pode ser depois de hoje.';
+    else if(dias(hj,ve)<0)m='A data de pagamento não pode ser antes da data do empréstimo.';
     else if(col===null)m='Aguarde, ainda carregando seus registros.';
     $('msg').textContent=m;if(m)return;
-    var l={tipo:modo,id:uuid(),nome:nome,cpf:cpf,zap:zap,valor:Math.round(v*100)/100,data:hj,criadoEm:Date.now(),
+    var l={tipo:modo,id:uuid(),nome:nome,cpf:cpf,zap:zap,garantia:$('garantia').value==='outros'?$('garOutro').value.trim():$('garantia').value,endereco:modo==='receber'?$('endereco').value.trim():'',valor:Math.round(v*100)/100,data:hj,criadoEm:Date.now(),
       periodo:document.querySelector('input[name=periodo]:checked').value,taxa:t,regime:$('regime').value,vencimento:ve,pago:false,pagoEm:null,valorPago:null,forma:(temJuros()&&$('fJuros').checked&&t>0)?'juros':'total',base:null,jurosRecebidos:0};
     $('salvar').disabled=true;
     save(l).then(function(){
-      ['nome','cpf','zap','valor','taxa','venc'].forEach(function(k){$(k).value=''});
+      ['nome','cpf','zap','endereco','garantia','garOutro','valor','taxa','venc'].forEach(function(k){$(k).value=''});$('fGarOutro').hidden=true;dataEdit=false;
       filtro='abertos';syncFilters();preview();render();
     }).catch(fail).then(function(){$('salvar').disabled=false});
   });
@@ -387,7 +409,7 @@ form{display:flex;flex-direction:column;gap:12px}
   function syncFilters(){document.querySelectorAll('#filters button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.f===filtro?'true':'false')})}
   $('filters').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;filtro=b.dataset.f;confirmId=null;syncFilters();render()});
 
-  $('venc').min=hojeISO();
+  $('data').addEventListener('input',function(){dataEdit=!!this.value&&this.value!==hojeISO();preview()});
   preview();render();
 
   var URL_SB='https://srqjjpvrmusfgvalpsvg.supabase.co', KEY='sb_publishable_r6bq_zsOBFeRjpdut9WWJQ_Zz7Phbvl';
