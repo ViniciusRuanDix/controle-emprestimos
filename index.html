@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Empréstimos</title>
 <meta name="theme-color" content="#0b6b52">
-<meta name="app-version" content="2026.12.09-4">
+<meta name="app-version" content="2026.12.09-6">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -36,12 +36,16 @@ button,input,select{font:inherit;color:inherit}
   <form id="authForm" novalidate>
     <div class="f"><label for="aNome">Nome</label><input id="aNome" autocomplete="given-name" maxlength="40" required></div>
     <div class="f"><label for="aSobrenome">Sobrenome</label><input id="aSobrenome" autocomplete="family-name" maxlength="60" required></div>
-    <div class="f"><label for="aSenha">Senha</label><input id="aSenha" type="password" autocomplete="current-password" maxlength="72" required></div>
-    <label class="check"><input type="checkbox" id="aVer"> Mostrar senha</label>
-    <p class="note" id="aDica" hidden>Use pelo menos 8 caracteres, com letras e números, e uma senha que você não usa em outro lugar. Guarde bem: como a conta não usa e-mail, não dá para recuperar uma senha esquecida.</p>
+    <p class="note" id="aPergTxt" hidden></p>
+    <div class="f" id="fPerg" hidden><label for="aPerg">Pergunta secreta <small>(para recuperar a senha)</small></label><input id="aPerg" autocomplete="off" maxlength="120" placeholder="Ex.: nome do meu primeiro cachorro"></div>
+    <div class="f" id="fResp" hidden><label for="aResp" id="lResp">Resposta secreta</label><input id="aResp" autocomplete="off" maxlength="80"></div>
+    <div class="f" id="fSenha"><label for="aSenha" id="lSenha">Senha</label><input id="aSenha" type="password" autocomplete="current-password" maxlength="72" required></div>
+    <label class="check" id="fVer"><input type="checkbox" id="aVer"> Mostrar senha</label>
+    <p class="note" id="aDica" hidden>Use pelo menos 8 caracteres, com letras e números, e uma senha que você não usa em outro lugar. A pergunta secreta é o único jeito de recuperar a senha: escolha uma resposta que só você saiba e que não vá esquecer.</p>
     <p class="note">Segurança: nunca passe sua senha para ninguém. Em aparelho de outra pessoa, toque em Sair ao terminar.</p>
     <p class="msg" id="aMsg" role="alert"></p>
     <button class="btn" type="submit" id="aBtn">Entrar</button>
+    <button class="link" type="button" id="aEsqueci">Esqueci a senha</button>
   </form>
 </section>
 <footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
@@ -59,12 +63,23 @@ button,input,select{font:inherit;color:inherit}
 .sair{min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500}
 .check{display:flex;align-items:center;gap:8px;font-size:.9rem;min-height:32px;cursor:pointer}
 .check input{width:18px;height:18px;accent-color:var(--accent)}
+.link{align-self:center;min-height:40px;padding:6px 10px;border:0;background:none;color:var(--accent);font-weight:600;text-decoration:underline;cursor:pointer}
 </style>
 <header class="top">
   <h1>Controle de Empréstimos</h1>
-  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" id="sair">Sair</button></div>
+  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" id="bMaster" hidden>Painel master</button><button type="button" class="sair" id="sair">Sair</button></div>
 </header>
 <div class="status" id="status" role="status">Carregando seus registros…</div>
+<section class="panel" id="recBox" aria-labelledby="hRec" hidden>
+  <h2 id="hRec">Proteja sua conta</h2>
+  <p class="note">Cadastre uma pergunta secreta. Sem ela não dá para recuperar a senha se você esquecer.</p>
+  <form id="recForm" novalidate>
+    <div class="f"><label for="rPerg">Pergunta secreta</label><input id="rPerg" autocomplete="off" maxlength="120" placeholder="Ex.: nome do meu primeiro cachorro"></div>
+    <div class="f"><label for="rResp">Resposta secreta</label><input id="rResp" autocomplete="off" maxlength="80"></div>
+    <p class="msg" id="rMsg" role="alert"></p>
+    <button class="btn" type="submit" id="rBtn">Salvar pergunta secreta</button>
+  </form>
+</section>
 
 <style>
 [hidden]{display:none!important}
@@ -87,7 +102,7 @@ button,input,select{font:inherit;color:inherit}
 .tile strong{font-family:var(--display);font-size:clamp(1.1rem,4.5vw,1.45rem)}
 .tile.late strong{color:var(--bad)}
 </style>
-<section class="tiles" aria-label="Resumo">
+<section class="tiles" id="tiles" aria-label="Resumo">
   <div class="tile"><span id="lEmp">Emprestado em aberto</span><strong id="tEmp"></strong></div>
   <div class="tile"><span id="lRec">A receber</span><strong id="tRec"></strong></div>
   <div class="tile late"><span id="lAtr">Atrasados</span><strong id="tAtr"></strong></div>
@@ -119,7 +134,29 @@ form{display:flex;flex-direction:column;gap:12px}
 .btn:disabled{opacity:.55;cursor:default}
 .msg{color:var(--bad);font-size:.9rem;min-height:1.2em;margin:0}
 </style>
-<div class="cols">
+<style>
+.mrow{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.mrow .name{font-weight:600}
+.mrow .meta{color:var(--muted);font-size:.85rem}
+.mrow form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mrow form input{flex:1 1 180px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}
+.tile small{color:var(--muted);font-size:.78rem}
+</style>
+<section class="panel" id="master" aria-labelledby="hMaster" hidden>
+  <h2 id="hMaster">Painel master</h2>
+  <div class="tiles">
+    <div class="tile"><span>Contas registradas</span><strong id="mContas">–</strong><small id="mContas7"></small></div>
+    <div class="tile"><span>Acessos ao app</span><strong id="mVis">–</strong><small id="mVisDet"></small></div>
+    <div class="tile"><span>Entradas com conta</span><strong id="mLog">–</strong><small id="mReg"></small></div>
+    <div class="tile"><span>Lucro do app</span><strong id="mLucro">R$ 0,00</strong><small>Cobrança ainda não configurada</small></div>
+  </div>
+  <p class="msg" id="mMsg" role="alert"></p>
+  <h2>Usuários</h2>
+  <p class="note">Ao trocar a senha de alguém, avise a pessoa por um canal seguro. O painel não mostra os empréstimos dos usuários.</p>
+  <ul class="list" id="mUsers"></ul>
+</section>
+
+<div class="cols" id="cols">
 <section class="panel" aria-labelledby="hNovo">
   <h2 id="hNovo">Novo empréstimo</h2>
   <form id="form" novalidate>
@@ -420,10 +457,23 @@ form{display:flex;flex-direction:column;gap:12px}
   function slug(t){return t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')}
   function aMsg(t){$('aMsg').textContent=t||''}
   function setAuthModo(m){
-    authModo=m;
-    $('aEntrar').setAttribute('aria-selected',m==='entrar'?'true':'false');$('aCriar').setAttribute('aria-selected',m==='criar'?'true':'false');
-    $('aBtn').textContent=m==='entrar'?'Entrar':'Criar minha conta';
-    $('aDica').hidden=m!=='criar';$('aSenha').autocomplete=m==='criar'?'new-password':'current-password';aMsg('');
+    authModo=m;var rec=m==='rec1'||m==='rec2';
+    $('aEntrar').setAttribute('aria-selected',m!=='criar'?'true':'false');$('aCriar').setAttribute('aria-selected',m==='criar'?'true':'false');
+    $('aBtn').textContent=m==='criar'?'Criar minha conta':m==='rec1'?'Continuar':m==='rec2'?'Trocar a senha':'Entrar';
+    $('fSenha').hidden=m==='rec1';$('fVer').hidden=m==='rec1';$('lSenha').textContent=m==='rec2'?'Nova senha':'Senha';
+    $('fPerg').hidden=m!=='criar';$('fResp').hidden=!(m==='criar'||m==='rec2');$('lResp').textContent=m==='rec2'?'Sua resposta':'Resposta secreta';
+    $('aPergTxt').hidden=!rec;if(m==='rec1')$('aPergTxt').textContent='Digite seu nome e sobrenome para ver sua pergunta secreta.';
+    $('aDica').hidden=!(m==='criar'||m==='rec2');$('aSenha').autocomplete=(m==='criar'||m==='rec2')?'new-password':'current-password';
+    $('aEsqueci').hidden=m==='criar';$('aEsqueci').textContent=rec?'Voltar para Entrar':'Esqueci a senha';
+    if(m!=='rec2'){$('aResp').value=''}
+    aMsg('');
+  }
+  async function recuperar(corpo,token){
+    var h={'Content-Type':'application/json','apikey':KEY};if(token)h.Authorization='Bearer '+token;
+    var res=await fetch(URL_SB+'/functions/v1/emp-recuperar',{method:'POST',headers:h,body:JSON.stringify(corpo)});
+    var j={};try{j=await res.json()}catch(e){}
+    if(res.ok)return j;
+    var e=new Error(j.erro||'falha');e.rec=j.erro||'falha';throw e;
   }
   async function entrar(nome,sobrenome,senha){
     var u='emp.'+slug(nome+' '+sobrenome), ultimo=null;
@@ -435,14 +485,19 @@ form{display:flex;flex-direction:column;gap:12px}
     }
     throw ultimo;
   }
-  async function criar(nome,sobrenome,senha){
-    var res=await fetch(URL_SB+'/functions/v1/emp-cadastro',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY},body:JSON.stringify({nome:nome,sobrenome:sobrenome,senha:senha})});
+  async function criar(nome,sobrenome,senha,pergunta,resposta){
+    var res=await fetch(URL_SB+'/functions/v1/emp-cadastro',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY},body:JSON.stringify({nome:nome,sobrenome:sobrenome,senha:senha,pergunta:pergunta,resposta:resposta})});
     var j={};try{j=await res.json()}catch(e){}
     if(res.ok&&j.ok)return;
     var e=new Error(j.erro||'falha');e.cadastro=j.erro||'falha';e.detalhe=j.detalhe||('http '+res.status);throw e;
   }
   function erroAuth(e){
     console.error(e);
+    if(e&&e.rec==='sem_recuperacao')return 'Não encontramos uma pergunta secreta para esse nome. Confira o nome e o sobrenome. Se a conta foi criada sem pergunta secreta, fale com o suporte.';
+    if(e&&e.rec==='resposta')return 'Resposta incorreta. Depois de 5 erros a recuperação fica bloqueada por 1 hora.';
+    if(e&&e.rec==='bloqueado')return 'Muitas respostas erradas. A recuperação está bloqueada por 1 hora.';
+    if(e&&e.rec==='senha_fraca')return 'Essa senha é fraca demais. Escolha outra, com letras e números.';
+    if(e&&e.rec)return 'Não foi possível recuperar a senha agora. Tente de novo em instantes.';
     if(e&&e.cadastro==='ja_existe')return 'Já existe uma conta com esse nome e sobrenome. Se é a sua, toque em Entrar. Se não é, acrescente mais um sobrenome.';
     if(e&&e.cadastro==='senha_fraca')return 'Essa senha é fraca demais. Escolha outra, com letras e números.';
     if(e&&e.cadastro)return 'Não foi possível criar a conta agora. Tente de novo em instantes. (código: '+(e.detalhe||e.cadastro)+')';
@@ -459,26 +514,52 @@ form{display:flex;flex-direction:column;gap:12px}
     if(nome.length<2){aMsg('Digite seu nome.');return}
     if(sob.length<2){aMsg('Digite seu sobrenome.');return}
     if(slug(nome+' '+sob).length<3){aMsg('Use letras no nome e no sobrenome.');return}
-    if(authModo==='criar'&&senha.length<8){aMsg('A senha precisa ter pelo menos 8 caracteres.');return}
-    if(!senha){aMsg('Digite sua senha.');return}
+    var perg=$('aPerg').value.trim(),resp=$('aResp').value.trim(),nova=authModo==='criar'||authModo==='rec2';
+    if(authModo==='criar'&&perg.length<3){aMsg('Escreva sua pergunta secreta.');return}
+    if((authModo==='criar'||authModo==='rec2')&&resp.length<2){aMsg(authModo==='criar'?'Escreva a resposta da pergunta secreta.':'Digite a resposta da sua pergunta secreta.');return}
+    if(nova&&senha.length<8){aMsg('A senha precisa ter pelo menos 8 caracteres.');return}
+    if(authModo!=='rec1'&&!senha){aMsg('Digite sua senha.');return}
     aMsg('');$('aBtn').disabled=true;
     try{
-      if(authModo==='criar')await criar(nome,sob,senha);
-      var sess=await entrar(nome,sob,senha);
-      $('aSenha').value='';mostrarApp(sess);
+      if(authModo==='rec1'){
+        var r=await recuperar({acao:'pergunta',nome:nome,sobrenome:sob});
+        $('aPergTxt').textContent='Sua pergunta secreta: '+r.pergunta;
+        setAuthModo('rec2');
+      }else{
+        if(authModo==='criar')await criar(nome,sob,senha,perg,resp);
+        if(authModo==='rec2')await recuperar({acao:'redefinir',nome:nome,sobrenome:sob,resposta:resp,senha:senha});
+        var sess=await entrar(nome,sob,senha);
+        ['aSenha','aPerg','aResp'].forEach(function(k){$(k).value=''});mostrarApp(sess);
+      }
     }catch(e){aMsg(erroAuth(e))}
     $('aBtn').disabled=false;
+  });
+  $('aEsqueci').addEventListener('click',function(){setAuthModo(authModo==='entrar'?'rec1':'entrar')});
+  $('recForm').addEventListener('submit',async function(ev){
+    ev.preventDefault();
+    var p=$('rPerg').value.trim(),r=$('rResp').value.trim();
+    if(p.length<3){$('rMsg').textContent='Escreva sua pergunta secreta.';return}
+    if(r.length<2){$('rMsg').textContent='Escreva a resposta.';return}
+    $('rMsg').textContent='';$('rBtn').disabled=true;
+    try{
+      var ss=await sb.auth.getSession(),tk=ss.data&&ss.data.session&&ss.data.session.access_token;
+      await recuperar({acao:'definir',pergunta:p,resposta:r},tk);
+      $('recBox').hidden=true;$('rPerg').value='';$('rResp').value='';status('Pergunta secreta salva.');
+    }catch(e){console.error(e);$('rMsg').textContent='Não foi possível salvar agora. Tente de novo em instantes.'}
+    $('rBtn').disabled=false;
   });
   $('sair').addEventListener('click',function(){
     if(sb)sb.auth.signOut().catch(function(e){console.error(e)});
     loans=[];col=null;loaded=false;confirmId=null;clearTimeout(timer);
-    $('app').hidden=true;$('auth').hidden=false;setAuthModo('entrar');
+    souMaster=false;$('bMaster').hidden=true;verMaster(false);$('app').hidden=true;$('recBox').hidden=true;$('auth').hidden=false;setAuthModo('entrar');
   });
 
   function mostrarApp(sess){
     var md=(sess&&sess.user&&sess.user.user_metadata)||{};
     $('quem').textContent=md.nome?'Olá, '+md.nome:'';
-    $('auth').hidden=true;$('app').hidden=false;
+    $('auth').hidden=true;$('app').hidden=false;$('recBox').hidden=true;
+    contar(true);master({acao:'sou'}).then(function(j){souMaster=!!(j&&j.master);$('bMaster').hidden=!souMaster}).catch(function(e){console.error(e)});
+    if(sess&&sess.access_token)recuperar({acao:'status'},sess.access_token).then(function(r){if(r&&r.tem===false)$('recBox').hidden=false}).catch(function(e){console.error(e)});
     col=null;loaded=false;loans=[];status('Carregando seus registros…');render();
     clearTimeout(timer);
     timer=setTimeout(function(){if(!loaded)status('Ainda carregando… se demorar, verifique a conexão.',true)},10000);
@@ -490,7 +571,62 @@ form{display:flex;flex-direction:column;gap:12px}
     }).catch(function(e){clearTimeout(timer);status('Não foi possível carregar os registros. Verifique a conexão e recarregue a página.',true);console.error(e)});
   }
 
-  setAuthModo('entrar');
+
+  var souMaster=false, masterAberto=false, visitaOk=false;
+  function contar(login){
+    try{
+      if(!sb)return;
+      if(!login){try{if(sessionStorage.getItem('empVis'))return;sessionStorage.setItem('empVis','1')}catch(e){if(visitaOk)return}visitaOk=true}
+      sb.rpc('emp_registrar_acesso',{p_login:!!login}).then(function(r){if(r&&r.error)console.error(r.error)});
+    }catch(e){console.error(e)}
+  }
+  async function master(corpo){
+    var ss=await sb.auth.getSession(),tk=ss.data&&ss.data.session&&ss.data.session.access_token;
+    var res=await fetch(URL_SB+'/functions/v1/emp-master',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+tk},body:JSON.stringify(corpo)});
+    var j={};try{j=await res.json()}catch(e){}
+    if(res.ok)return j;
+    var e=new Error(j.erro||'falha');e.master=j.erro||'falha';throw e;
+  }
+  function fmtQuando(iso){if(!iso)return 'nunca';var d=new Date(iso);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+  function verMaster(abrir){
+    masterAberto=abrir;
+    $('master').hidden=!abrir;$('tabs').hidden=abrir;$('tiles').hidden=abrir;$('cols').hidden=abrir;
+    $('bMaster').textContent=abrir?'Voltar ao app':'Painel master';
+    if(abrir)carregarMaster();
+  }
+  function carregarMaster(){
+    $('mMsg').textContent='';
+    master({acao:'resumo'}).then(function(j){
+      var r=j.resumo||{},n=function(x){return String(x==null?0:x)};
+      $('mContas').textContent=n(r.contas);$('mContas7').textContent='+'+n(r.contas_7d)+' nos últimos 7 dias';
+      $('mVis').textContent=n(r.visitas_total);$('mVisDet').textContent=n(r.visitas_hoje)+' hoje · '+n(r.visitas_7d)+' em 7 dias';
+      $('mLog').textContent=n(r.logins_total);$('mReg').textContent=n(r.registros)+' empréstimos e dívidas registrados';
+      var ul=$('mUsers');ul.textContent='';
+      (r.usuarios||[]).forEach(function(u){
+        var li=el('li','mrow');
+        li.appendChild(el('div','name',((u.nome||'')+' '+(u.sobrenome||'')).trim()||'(sem nome)'));
+        li.appendChild(el('div','meta','Conta criada em '+fmtQuando(u.criado_em)+' · último acesso: '+fmtQuando(u.ultimo_acesso)+' · '+n(u.registros)+' registros'));
+        var f=el('form');f.noValidate=true;f.hidden=true;
+        var inp=el('input');inp.type='text';inp.maxLength=72;inp.autocomplete='off';inp.placeholder='Nova senha (mínimo 8 caracteres)';inp.setAttribute('aria-label','Nova senha para '+(u.nome||'usuário'));
+        var ok=el('button','sair','Salvar nova senha');ok.type='submit';
+        var aviso=el('div','meta');
+        f.appendChild(inp);f.appendChild(ok);
+        var b=el('button','sair','Trocar senha');b.type='button';b.onclick=function(){f.hidden=!f.hidden;if(!f.hidden)inp.focus()};
+        f.addEventListener('submit',function(ev){
+          ev.preventDefault();
+          if(inp.value.length<8){aviso.textContent='A senha precisa ter pelo menos 8 caracteres.';return}
+          ok.disabled=true;aviso.textContent='Salvando…';
+          master({acao:'senha',user_id:u.id,senha:inp.value}).then(function(){inp.value='';f.hidden=true;aviso.textContent='Senha trocada. Avise a pessoa.'})
+            .catch(function(e){console.error(e);aviso.textContent=e.master==='senha_fraca'?'Senha fraca demais. Use letras e números.':'Não foi possível trocar a senha agora.'})
+            .then(function(){ok.disabled=false});
+        });
+        var acts=el('div','acts');acts.appendChild(b);li.appendChild(acts);li.appendChild(f);li.appendChild(aviso);ul.appendChild(li);
+      });
+    }).catch(function(e){console.error(e);$('mMsg').textContent='Não foi possível carregar o painel. Verifique a conexão.'});
+  }
+  $('bMaster').addEventListener('click',function(){verMaster(!masterAberto)});
+
+  setAuthModo('entrar');contar(false);
   if(!sb){aMsg('O app não carregou por completo. Verifique a internet e recarregue a página.')}
   else{sb.auth.getSession().then(function(r){if(r&&r.data&&r.data.session)mostrarApp(r.data.session)}).catch(function(e){console.error(e)})}
 })();
