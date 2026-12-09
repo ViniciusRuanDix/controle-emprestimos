@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Empréstimos</title>
+<meta name="theme-color" content="#0b6b52">
+<meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plano: caderneta de cobrança. Uma coluna no celular; formulário à esquerda e lista à direita em telas largas. Resumo antes do detalhe. */
+:root{--bg:#f2f5f3;--surface:#ffffff;--ink:#14231d;--muted:#5d6f67;--line:#d6dfda;--accent:#0b6b52;--accent-ink:#ffffff;--ok:#1d7a3e;--warn:#a05a00;--bad:#b3261e;--chip:#e7eeea;
+--display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1614;--surface:#17221e;--ink:#e8f0ec;--muted:#9bb0a7;--line:#2a3a34;--accent:#3fc79d;--accent-ink:#06231a;--ok:#5fd086;--warn:#f0b455;--bad:#ff8a80;--chip:#22312b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1614;--surface:#17221e;--ink:#e8f0ec;--muted:#9bb0a7;--line:#2a3a34;--accent:#3fc79d;--accent-ink:#06231a;--ok:#5fd086;--warn:#f0b455;--bad:#ff8a80;--chip:#22312b}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="auth" style="max-width:460px">
+<header class="top"><h1>Controle de Empréstimos</h1></header>
+<section class="panel" aria-label="Acesso">
+  <div class="tabs" id="authTabs" role="tablist" aria-label="Entrar ou criar conta">
+    <button type="button" role="tab" id="aEntrar" data-a="entrar" aria-selected="true">Entrar</button>
+    <button type="button" role="tab" id="aCriar" data-a="criar" aria-selected="false">Criar conta</button>
+  </div>
+  <form id="authForm" novalidate>
+    <div class="f"><label for="aNome">Nome</label><input id="aNome" autocomplete="given-name" maxlength="40" required></div>
+    <div class="f"><label for="aSobrenome">Sobrenome</label><input id="aSobrenome" autocomplete="family-name" maxlength="60" required></div>
+    <div class="f"><label for="aSenha">Senha</label><input id="aSenha" type="password" autocomplete="current-password" maxlength="72" required></div>
+    <label class="check"><input type="checkbox" id="aVer"> Mostrar senha</label>
+    <p class="note" id="aDica" hidden>Use pelo menos 6 caracteres e guarde bem a senha. Como a conta não usa e-mail, não dá para recuperar uma senha esquecida.</p>
+    <p class="msg" id="aMsg" role="alert"></p>
+    <button class="btn" type="submit" id="aBtn">Entrar</button>
+  </form>
+</section>
+<footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
+</div>
+
+<div class="wrap" id="app" hidden>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+.top h1{font-size:clamp(1.5rem,5vw,2rem);letter-spacing:-.01em}
+.top p{margin:0;color:var(--muted);font-size:.9rem}
+.status{font-size:.85rem;color:var(--muted);min-height:1.2em}
+.status.err{color:var(--bad);font-weight:500}
+.who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--muted);font-size:.9rem}
+.sair{min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500}
+.check{display:flex;align-items:center;gap:8px;font-size:.9rem;min-height:32px;cursor:pointer}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+</style>
+<header class="top">
+  <h1>Controle de Empréstimos</h1>
+  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" id="sair">Sair</button></div>
+</header>
+<div class="status" id="status" role="status">Carregando seus registros…</div>
+
+<style>
+[hidden]{display:none!important}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.tabs button{min-height:50px;border:0;background:transparent;font-family:var(--display);font-size:1.05rem;font-weight:600;cursor:pointer;color:var(--muted);padding:6px}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.tabs button:focus-visible{outline-offset:-3px}
+.jbox{display:flex;flex-direction:column;gap:12px}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+</style>
+<div class="tabs" id="tabs" role="tablist" aria-label="Qual caderneta">
+  <button type="button" role="tab" id="tabRec" data-m="receber" aria-selected="true">Me devem</button>
+  <button type="button" role="tab" id="tabDev" data-m="devo" aria-selected="false">Eu devo</button>
+</div>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile span{font-size:.8rem;color:var(--muted)}
+.tile strong{font-family:var(--display);font-size:clamp(1.1rem,4.5vw,1.45rem)}
+.tile.late strong{color:var(--bad)}
+</style>
+<section class="tiles" aria-label="Resumo">
+  <div class="tile"><span id="lEmp">Emprestado em aberto</span><strong id="tEmp"></strong></div>
+  <div class="tile"><span id="lRec">A receber</span><strong id="tRec"></strong></div>
+  <div class="tile late"><span id="lAtr">Atrasados</span><strong id="tAtr"></strong></div>
+  <div class="tile"><span id="lPago">Já recebido</span><strong id="tPago"></strong></div>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+@media (min-width:860px){.cols{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel h2{font-size:1.15rem}
+form{display:flex;flex-direction:column;gap:12px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f label,.f .lab{font-size:.85rem;font-weight:500}
+.f small{color:var(--muted);font-weight:400}
+.f input,.f select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.f input[readonly]{color:var(--muted)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg label{position:relative;display:flex;align-items:center;justify-content:center;min-height:46px;font-weight:500;cursor:pointer;border-left:1px solid var(--line);padding:4px}
+.seg label:first-child{border-left:0}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg label:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:-3px}
+.total{border:1px dashed var(--accent);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.total span{font-size:.85rem;color:var(--muted)}
+.total strong{font-family:var(--display);font-size:1.6rem;color:var(--accent)}
+.btn{min-height:48px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;padding:10px 16px}
+.btn:disabled{opacity:.55;cursor:default}
+.msg{color:var(--bad);font-size:.9rem;min-height:1.2em;margin:0}
+</style>
+<div class="cols">
+<section class="panel" aria-labelledby="hNovo">
+  <h2 id="hNovo">Novo empréstimo</h2>
+  <form id="form" novalidate>
+    <div class="f"><label for="nome" id="lNome">Nome da pessoa</label><input id="nome" autocomplete="off" required maxlength="80"></div>
+    <div class="f" id="fCpf"><label for="cpf">CPF <small>(opcional)</small></label><input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14"></div>
+    <div class="f" id="fZap"><label for="zap">WhatsApp da pessoa <small>(opcional, para cobrar)</small></label><input id="zap" type="tel" inputmode="tel" autocomplete="off" placeholder="(11) 90000-0000" maxlength="20"></div>
+    <div class="row">
+      <div class="f"><label for="valor" id="lValor">Valor emprestado (R$)</label><input id="valor" inputmode="decimal" placeholder="0,00" required></div>
+      <div class="f"><label for="data" id="lData">Data do empréstimo</label><input id="data" readonly aria-describedby="dataHint"><small id="dataHint">Automática: dia do registro</small></div>
+    </div>
+    <div class="f" id="fTem" hidden><span class="lab" id="lTem">Tem juros?</span>
+      <div class="seg two" role="radiogroup" aria-labelledby="lTem">
+        <label><input type="radio" name="tem" id="jNao" value="nao" checked>Sem juros</label>
+        <label><input type="radio" name="tem" id="jSim" value="sim">Com juros</label>
+      </div>
+    </div>
+    <div class="jbox" id="boxJuros">
+    <div class="f"><span class="lab" id="lPer">Juros cobrados</span>
+      <div class="seg" role="radiogroup" aria-labelledby="lPer">
+        <label><input type="radio" name="periodo" id="pDia" value="diario">Diário</label>
+        <label><input type="radio" name="periodo" id="pSem" value="semanal">Semanal</label>
+        <label><input type="radio" name="periodo" id="pMes" value="mensal" checked>Mensal</label>
+      </div>
+    </div>
+    <div class="row">
+      <div class="f"><label for="taxa">Juros (%)</label><input id="taxa" inputmode="decimal" placeholder="0" required></div>
+      <div class="f"><label for="regime">Cálculo</label><select id="regime"><option value="simples">Juros simples</option><option value="composto">Juros compostos</option></select></div>
+    </div>
+    <div class="f"><span class="lab" id="lForma">Como vai pagar</span>
+      <div class="seg two" role="radiogroup" aria-labelledby="lForma">
+        <label><input type="radio" name="forma" id="fTotal" value="total" checked>Capital + juros</label>
+        <label><input type="radio" name="forma" id="fJuros" value="juros">Só os juros</label>
+      </div>
+      <small>Só os juros: paga os juros em cada vencimento e o capital continua.</small>
+    </div>
+    </div>
+    <div class="f"><label for="venc">Data de pagamento</label><input id="venc" type="date" required></div>
+    <div class="total" aria-live="polite"><span id="totalLab">Valor a ser pago</span><strong id="totalVal">R$ 0,00</strong></div>
+    <p class="msg" id="msg" role="alert"></p>
+    <button class="btn" type="submit" id="salvar">Registrar empréstimo</button>
+  </form>
+</section>
+
+<style>
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:.9rem}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:10px;list-style:none;margin:0;padding:0}
+.loan{border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.loan.late{border-left-color:var(--bad)}
+.loan.paid{border-left-color:var(--ok)}
+.loan .l1{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:space-between}
+.loan .name{font-weight:600;font-size:1.05rem}
+.loan .cpf{color:var(--muted);font-size:.85rem}
+.pill{font-size:.75rem;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--chip);color:var(--warn);white-space:nowrap}
+.late .pill{color:var(--bad)} .paid .pill{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;margin:0}
+.grid div{min-width:0}
+.grid dt{font-size:.75rem;color:var(--muted)}
+.grid dd{margin:0;font-weight:500}
+.grid .big dd{font-family:var(--display);font-size:1.15rem}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500}
+.acts .go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.acts .del{color:var(--bad)}
+.acts a.zap{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--accent);color:var(--accent);font-weight:600;text-decoration:none;background:var(--surface)}
+.empty{color:var(--muted);margin:0;padding:8px 0}
+.note{color:var(--muted);font-size:.8rem;margin:0}
+</style>
+<section class="panel" aria-labelledby="hLista">
+  <div class="head">
+    <h2 id="hLista">Empréstimos</h2>
+    <div class="filters" id="filters">
+      <button type="button" data-f="abertos" aria-pressed="true">Em aberto</button>
+      <button type="button" data-f="pagos" aria-pressed="false">Pagos</button>
+      <button type="button" data-f="todos" aria-pressed="false">Todos</button>
+    </div>
+  </div>
+  <ul class="list" id="list"></ul>
+  <p class="empty" id="empty">Nenhum empréstimo registrado ainda. Preencha o formulário para registrar o primeiro.</p>
+  <p class="note">Os períodos são contados em dias corridos: semana = 7 dias, mês = 30 dias, proporcional aos dias. Em empréstimo atrasado, o valor de hoje continua somando juros.</p>
+</section>
+</div>
+
+<style>
+.foot{border-top:1px solid var(--line);padding-top:14px;text-align:center;color:var(--muted);font-size:.85rem}
+.foot a{color:var(--accent);font-weight:600;text-decoration:none}
+.foot a:hover{text-decoration:underline}
+</style>
+<footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var DIAS={diario:1,semanal:7,mensal:30}, ROT={diario:'ao dia',semanal:'por semana',mensal:'ao mês'};
+  var loans=[], filtro='abertos', col=null, loaded=false, confirmId=null, modo='receber';
+  var T={receber:{novo:'Novo empréstimo',nome:'Nome da pessoa',valor:'Valor emprestado (R$)',data:'Data do empréstimo',btn:'Registrar empréstimo',lista:'Empréstimos',emp:'Emprestado em aberto',rec:'A receber',atr:'Atrasados',pago:'Já recebido',vazio:'Nenhum empréstimo registrado ainda. Preencha o formulário para registrar o primeiro.',cVal:'Emprestado',cPagar:'Valor a ser pago',eNome:'Digite o nome da pessoa.',eValor:'Digite o valor emprestado.'},
+    devo:{novo:'Nova dívida',nome:'Para quem eu devo',valor:'Valor que devo (R$)',data:'Data do registro',btn:'Registrar dívida',lista:'Minhas dívidas',emp:'Devo em aberto',rec:'A pagar',atr:'Atrasadas',pago:'Já paguei',vazio:'Nenhuma dívida registrada. Preencha o formulário para registrar a primeira.',cVal:'Valor',cPagar:'Valor a pagar',eNome:'Digite para quem você deve.',eValor:'Digite o valor que você deve.'}};
+  function tipo(l){return l.tipo==='devo'?'devo':'receber'}
+  function temJuros(){return modo==='receber'||$('jSim').checked}
+  function setModo(m){
+    modo=m;confirmId=null;filtro='abertos';var t=T[m];
+    $('tabRec').setAttribute('aria-selected',m==='receber'?'true':'false');$('tabDev').setAttribute('aria-selected',m==='devo'?'true':'false');
+    $('hNovo').textContent=t.novo;$('lNome').textContent=t.nome;$('lValor').textContent=t.valor;$('lData').textContent=t.data;$('salvar').textContent=t.btn;$('hLista').textContent=t.lista;
+    $('lEmp').textContent=t.emp;$('lRec').textContent=t.rec;$('lAtr').textContent=t.atr;$('lPago').textContent=t.pago;
+    $('fCpf').hidden=m==='devo';$('fZap').hidden=m==='devo';$('fTem').hidden=m==='receber';$('boxJuros').hidden=!temJuros();
+    $('msg').textContent='';syncFilters();preview();render();
+  }
+  var brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+
+  function pad(n){return n<10?'0'+n:''+n}
+  function hojeISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function fmtData(iso){if(!iso)return '';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
+  function dias(a,b){var x=a.split('-'),y=b.split('-');return Math.round((Date.UTC(+y[0],y[1]-1,+y[2])-Date.UTC(+x[0],x[1]-1,+x[2]))/86400000)}
+  function num(s){s=String(s||'').trim().replace(/[^\d.,]/g,'');if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isFinite(n)?n:NaN}
+  function calc(valor,taxa,periodo,regime,de,ate){
+    var n=Math.max(0,dias(de,ate))/DIAS[periodo], i=taxa/100;
+    var t=regime==='composto'?valor*Math.pow(1+i,n):valor*(1+i*n);
+    return Math.round(t*100)/100;
+  }
+  function r2(x){return Math.round(x*100)/100}
+  function soJuros(l){return l.forma==='juros'&&l.taxa>0}
+  function inicio(l){return soJuros(l)&&l.base?l.base:l.data}
+  function bruto(l,ate){return calc(l.valor,l.taxa,l.periodo,l.regime,inicio(l),ate)}
+  function devido(l){var t=bruto(l,l.vencimento);return soJuros(l)?r2(t-l.valor):t}
+  function quitar(l){return soJuros(l)?r2(l.valor+aReceber(l)):aReceber(l)}
+  function addDias(iso,n){var p=iso.split('-'),d=new Date(Date.UTC(+p[0],p[1]-1,+p[2]+n));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  function atrasado(l){return !l.pago&&dias(l.vencimento,hojeISO())>0}
+  function valorHoje(l){var t=bruto(l,hojeISO());return soJuros(l)?r2(t-l.valor):t}
+  function aReceber(l){return atrasado(l)?valorHoje(l):devido(l)}
+
+  function linkZap(l){
+    var n=String(l.zap).replace(/\D/g,'');if(n.length<=11)n='55'+n;
+    var msg='Olá, '+l.nome.split(' ')[0]+'! Tudo bem? Passando para lembrar do empréstimo de '+brl.format(l.valor)+' feito em '+fmtData(l.data)+'. '+
+      (soJuros(l)?'Os juros a pagar são '+brl.format(aReceber(l))+(atrasado(l)?', vencidos em ':', com vencimento em ')+fmtData(l.vencimento)+'. O capital de '+brl.format(l.valor)+' continua em aberto.':atrasado(l)?'O pagamento venceu em '+fmtData(l.vencimento)+' e o valor atualizado hoje é '+brl.format(valorHoje(l))+'.':'O valor a pagar é '+brl.format(devido(l))+', com vencimento em '+fmtData(l.vencimento)+'.')+' Consegue me confirmar o pagamento?';
+    return 'https://wa.me/'+n+'?text='+encodeURIComponent(msg);
+  }
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function item(dl,t,v,big){var d=el('div',big?'big':'');d.appendChild(el('dt','',t));d.appendChild(el('dd','',v));dl.appendChild(d)}
+
+  function render(){
+    $('hoje').textContent='Hoje: '+fmtData(hojeISO());
+    var emp=0,rec=0,atr=0,pg=0,tx=T[modo];
+    var cur=loans.filter(function(l){return tipo(l)===modo});
+    cur.forEach(function(l){pg+=(l.jurosRecebidos||0);if(l.pago){pg+=(l.valorPago!=null?l.valorPago:devido(l))}else{emp+=l.valor;rec+=quitar(l);if(atrasado(l))atr+=aReceber(l)}});
+    $('tEmp').textContent=brl.format(emp);$('tRec').textContent=brl.format(rec);$('tAtr').textContent=brl.format(atr);$('tPago').textContent=brl.format(pg);
+    var ul=$('list');ul.textContent='';
+    var vis=cur.filter(function(l){return filtro==='todos'||(filtro==='pagos'?l.pago:!l.pago)});
+    vis.sort(function(a,b){if(a.pago!==b.pago)return a.pago?1:-1;return a.vencimento<b.vencimento?-1:a.vencimento>b.vencimento?1:0});
+    vis.forEach(function(l){
+      var late=atrasado(l), li=el('li','loan'+(l.pago?' paid':late?' late':''));
+      var l1=el('div','l1'), who=el('div');
+      who.appendChild(el('div','name',l.nome));
+      if(l.cpf)who.appendChild(el('div','cpf','CPF '+l.cpf));
+      l1.appendChild(who);
+      var d=dias(hojeISO(),l.vencimento);
+      l1.appendChild(el('span','pill',l.pago?'Pago em '+fmtData(l.pagoEm):late?'Atrasado '+(-d)+(d===-1?' dia':' dias'):d===0?'Vence hoje':'Vence em '+d+(d===1?' dia':' dias')));
+      li.appendChild(l1);
+      var dl=el('dl','grid');
+      item(dl,tx.cVal,brl.format(l.valor));
+      item(dl,tx.data,fmtData(l.data));
+      item(dl,'Juros',l.taxa>0?String(l.taxa).replace('.',',')+'% '+ROT[l.periodo]+(l.regime==='composto'?' (compostos)':''):'Sem juros');
+      item(dl,'Data de pagamento',fmtData(l.vencimento));
+      var sj=soJuros(l)&&!l.pago;
+      item(dl,l.pago?'Valor pago':sj?'Juros a pagar':tx.cPagar,brl.format(l.pago&&l.valorPago!=null?l.valorPago:devido(l)),true);
+      if(late)item(dl,sj?'Juros hoje, com atraso':'Valor hoje, com atraso',brl.format(valorHoje(l)),true);
+      if(sj)item(dl,'Capital que fica',brl.format(l.valor));
+      if(l.jurosRecebidos>0)item(dl,modo==='devo'?'Juros já pagos':'Juros já recebidos',brl.format(l.jurosRecebidos));
+      li.appendChild(dl);
+      var a=el('div','acts');
+      if(confirmId===l.id){
+        var sim=el('button','del','Confirmar exclusão');sim.type='button';sim.onclick=function(){confirmId=null;remove(l)};
+        var nao=el('button','','Cancelar');nao.type='button';nao.onclick=function(){confirmId=null;render()};
+        a.appendChild(sim);a.appendChild(nao);
+      }else{
+        if(sj){var j=el('button','go',modo==='devo'?'Paguei os juros':'Recebi os juros');j.type='button';j.onclick=function(){pagarJuros(l)};a.appendChild(j)}
+        var b=el('button',l.pago||sj?'':'go',l.pago?'Reabrir':sj?'Quitar tudo':'Marcar como pago');b.type='button';b.onclick=function(){togglePago(l)};
+        var x=el('button','del','Excluir');x.type='button';x.onclick=function(){confirmId=l.id;render()};
+        a.appendChild(b);
+        if(!l.pago&&tipo(l)==='receber'&&l.zap){
+          var z=el('a','zap','Cobrar no WhatsApp');z.href=linkZap(l);z.target='_blank';z.rel='noopener';a.appendChild(z);
+        }
+        a.appendChild(x);
+      }
+      li.appendChild(a);ul.appendChild(li);
+    });
+    var e=$('empty');
+    e.hidden=vis.length>0;
+    e.textContent=!loaded&&col!==false?'Carregando…':cur.length===0?tx.vazio:'Nada neste filtro.';
+  }
+
+  function preview(){
+    var v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,per=document.querySelector('input[name=periodo]:checked').value,hj=hojeISO();
+    $('data').value=fmtData(hj);
+    var ok=v>0&&t>=0&&ve&&dias(hj,ve)>=0;
+    var sj=temJuros()&&$('fJuros').checked&&t>0, tot=ok?calc(v,t,per,$('regime').value,hj,ve):0;
+    $('totalVal').textContent=brl.format(ok&&sj?r2(tot-v):tot);
+    $('totalLab').textContent=ok?(sj?'Juros a pagar em ':'Valor a ser pago em ')+fmtData(ve)+' ('+dias(hj,ve)+' dias)'+(sj?'. O capital de '+brl.format(v)+' continua.':''):'Valor a ser pago';
+  }
+  function maskCpf(){var d=$('cpf').value.replace(/\D/g,'').slice(0,11),o=d.slice(0,3);if(d.length>3)o+='.'+d.slice(3,6);if(d.length>6)o+='.'+d.slice(6,9);if(d.length>9)o+='-'+d.slice(9);$('cpf').value=o}
+
+  function status(t,err){var s=$('status');s.textContent=t;s.className='status'+(err?' err':'')}
+  function fail(e){status('Não foi possível salvar. Verifique a conexão e tente de novo.',true);console.error(e)}
+
+  function toRow(l){return {id:l.id,tipo:l.tipo||'receber',nome:l.nome,cpf:l.cpf||null,zap:l.zap||null,valor:l.valor,data:l.data,periodo:l.periodo,taxa:l.taxa,regime:l.regime,forma:l.forma||'total',base:l.base||null,vencimento:l.vencimento,pago:!!l.pago,pago_em:l.pagoEm||null,valor_pago:l.valorPago==null?null:l.valorPago,juros_recebidos:l.jurosRecebidos||0}}
+  function fromRow(r){return {id:r.id,tipo:r.tipo,nome:r.nome,cpf:r.cpf||'',zap:r.zap||'',valor:+r.valor,data:r.data,periodo:r.periodo,taxa:+r.taxa,regime:r.regime,forma:r.forma,base:r.base,vencimento:r.vencimento,pago:!!r.pago,pagoEm:r.pago_em,valorPago:r.valor_pago==null?null:+r.valor_pago,jurosRecebidos:+r.juros_recebidos||0}}
+  function uuid(){
+    if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)});
+  }
+  function save(l){
+    return sb.from('emp_registros').upsert(toRow(l)).select().single().then(function(res){
+      if(res.error)throw res.error;
+      var n=fromRow(res.data),i=loans.findIndex(function(x){return x.id===n.id});
+      if(i>-1)loans[i]=n;else loans.push(n);
+      status('Registros salvos na sua conta.');render();
+    });
+  }
+  function togglePago(l){
+    var n=Object.assign({},l);
+    if(l.pago){n.pago=false;n.pagoEm=null;n.valorPago=null}else{n.pago=true;n.pagoEm=hojeISO();n.valorPago=quitar(l)}
+    save(n).catch(fail);
+  }
+  function pagarJuros(l){
+    var n=Object.assign({},l),hj=hojeISO(),len=Math.max(1,dias(inicio(l),l.vencimento));
+    n.jurosRecebidos=r2((l.jurosRecebidos||0)+aReceber(l));n.base=hj;n.vencimento=addDias(hj,len);
+    save(n).catch(fail);
+  }
+  function remove(l){
+    sb.from('emp_registros').delete().eq('id',l.id).then(function(res){
+      if(res.error)throw res.error;
+      loans=loans.filter(function(x){return x.id!==l.id});render();
+    }).catch(fail);
+  }
+
+  $('form').addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var nome=$('nome').value.trim(),v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,hj=hojeISO(),cpf=modo==='receber'?$('cpf').value.trim():'',zap=modo==='receber'?$('zap').value.replace(/\D/g,''):'',m='';
+    if(!nome)m=T[modo].eNome;
+    else if(cpf&&cpf.replace(/\D/g,'').length!==11)m='O CPF precisa ter 11 números, ou deixe em branco.';
+    else if(zap&&(zap.length<10||zap.length>13))m='Confira o WhatsApp: use DDD e número, ou deixe em branco.';
+    else if(!(v>0))m=T[modo].eValor;
+    else if(!(t>=0))m='Digite a porcentagem de juros.';
+    else if(!ve)m='Escolha a data de pagamento.';
+    else if(dias(hj,ve)<0)m='A data de pagamento não pode ser antes de hoje.';
+    else if(col===null)m='Aguarde, ainda carregando seus registros.';
+    $('msg').textContent=m;if(m)return;
+    var l={tipo:modo,id:uuid(),nome:nome,cpf:cpf,zap:zap,valor:Math.round(v*100)/100,data:hj,criadoEm:Date.now(),
+      periodo:document.querySelector('input[name=periodo]:checked').value,taxa:t,regime:$('regime').value,vencimento:ve,pago:false,pagoEm:null,valorPago:null,forma:(temJuros()&&$('fJuros').checked&&t>0)?'juros':'total',base:null,jurosRecebidos:0};
+    $('salvar').disabled=true;
+    save(l).then(function(){
+      ['nome','cpf','zap','valor','taxa','venc'].forEach(function(k){$(k).value=''});
+      filtro='abertos';syncFilters();preview();render();
+    }).catch(fail).then(function(){$('salvar').disabled=false});
+  });
+  ['valor','taxa','venc','regime'].forEach(function(k){$(k).addEventListener('input',preview)});
+  document.querySelectorAll('input[name=periodo]').forEach(function(r){r.addEventListener('change',preview)});
+  $('cpf').addEventListener('input',maskCpf);
+  document.querySelectorAll('input[name=forma]').forEach(function(r){r.addEventListener('change',preview)});
+  document.querySelectorAll('input[name=tem]').forEach(function(r){r.addEventListener('change',function(){$('boxJuros').hidden=!temJuros();preview()})});
+  $('tabs').addEventListener('click',function(ev){var b=ev.target.closest('button');if(b&&b.dataset.m!==modo)setModo(b.dataset.m)});
+  function syncFilters(){document.querySelectorAll('#filters button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.f===filtro?'true':'false')})}
+  $('filters').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;filtro=b.dataset.f;confirmId=null;syncFilters();render()});
+
+  $('venc').min=hojeISO();
+  preview();render();
+
+  var URL_SB='https://srqjjpvrmusfgvalpsvg.supabase.co', KEY='sb_publishable_r6bq_zsOBFeRjpdut9WWJQ_Zz7Phbvl';
+  var DOMS=['emprestimos.invalid','safyratecnologia.com.br'];
+  var sb=null, authModo='entrar', timer=null;
+  try{if(window.supabase)sb=window.supabase.createClient(URL_SB,KEY,{auth:{storageKey:'emp-auth',persistSession:true,autoRefreshToken:true}})}catch(e){console.error(e)}
+
+  function slug(t){return t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'')}
+  function aMsg(t){$('aMsg').textContent=t||''}
+  function setAuthModo(m){
+    authModo=m;
+    $('aEntrar').setAttribute('aria-selected',m==='entrar'?'true':'false');$('aCriar').setAttribute('aria-selected',m==='criar'?'true':'false');
+    $('aBtn').textContent=m==='entrar'?'Entrar':'Criar minha conta';
+    $('aDica').hidden=m!=='criar';$('aSenha').autocomplete=m==='criar'?'new-password':'current-password';aMsg('');
+  }
+  async function entrar(nome,sobrenome,senha){
+    var u='emp.'+slug(nome+' '+sobrenome), ultimo=null;
+    for(var i=0;i<DOMS.length;i++){
+      var r=await sb.auth.signInWithPassword({email:u+'@'+DOMS[i],password:senha});
+      if(!r.error&&r.data&&r.data.session)return r.data.session;
+      ultimo=r.error||new Error('sem sessao');
+      if(!(ultimo.code==='invalid_credentials'||/invalid login credentials/i.test(ultimo.message||'')))break;
+    }
+    throw ultimo;
+  }
+  async function criar(nome,sobrenome,senha){
+    var res=await fetch(URL_SB+'/functions/v1/emp-cadastro',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY},body:JSON.stringify({nome:nome,sobrenome:sobrenome,senha:senha})});
+    var j={};try{j=await res.json()}catch(e){}
+    if(res.ok&&j.ok)return;
+    var e=new Error(j.erro||'falha');e.cadastro=j.erro||'falha';e.detalhe=j.detalhe||('http '+res.status);throw e;
+  }
+  function erroAuth(e){
+    console.error(e);
+    if(e&&e.cadastro==='ja_existe')return 'Já existe uma conta com esse nome e sobrenome. Se é a sua, toque em Entrar. Se não é, acrescente mais um sobrenome.';
+    if(e&&e.cadastro==='senha_fraca')return 'Essa senha é fraca demais. Escolha outra, com letras e números.';
+    if(e&&e.cadastro)return 'Não foi possível criar a conta agora. Tente de novo em instantes. (código: '+(e.detalhe||e.cadastro)+')';
+    if(e&&(e.code==='invalid_credentials'||/invalid login credentials/i.test(e.message||'')))return 'Nome ou senha não conferem. Digite o nome e o sobrenome iguais aos do cadastro.';
+    if(e&&/rate limit|too many/i.test(e.message||''))return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.';
+    return 'Não foi possível conectar. Verifique a internet e tente de novo.';
+  }
+  $('authTabs').addEventListener('click',function(ev){var b=ev.target.closest('button');if(b)setAuthModo(b.dataset.a)});
+  $('aVer').addEventListener('change',function(){$('aSenha').type=this.checked?'text':'password'});
+  $('authForm').addEventListener('submit',async function(ev){
+    ev.preventDefault();
+    var nome=$('aNome').value.trim(),sob=$('aSobrenome').value.trim(),senha=$('aSenha').value;
+    if(!sb){aMsg('O app não carregou por completo. Verifique a internet e recarregue a página.');return}
+    if(nome.length<2){aMsg('Digite seu nome.');return}
+    if(sob.length<2){aMsg('Digite seu sobrenome.');return}
+    if(slug(nome+' '+sob).length<3){aMsg('Use letras no nome e no sobrenome.');return}
+    if(senha.length<6){aMsg('A senha precisa ter pelo menos 6 caracteres.');return}
+    aMsg('');$('aBtn').disabled=true;
+    try{
+      if(authModo==='criar')await criar(nome,sob,senha);
+      var sess=await entrar(nome,sob,senha);
+      $('aSenha').value='';mostrarApp(sess);
+    }catch(e){aMsg(erroAuth(e))}
+    $('aBtn').disabled=false;
+  });
+  $('sair').addEventListener('click',function(){
+    if(sb)sb.auth.signOut().catch(function(e){console.error(e)});
+    loans=[];col=null;loaded=false;confirmId=null;clearTimeout(timer);
+    $('app').hidden=true;$('auth').hidden=false;setAuthModo('entrar');
+  });
+
+  function mostrarApp(sess){
+    var md=(sess&&sess.user&&sess.user.user_metadata)||{};
+    $('quem').textContent=md.nome?'Olá, '+md.nome:'';
+    $('auth').hidden=true;$('app').hidden=false;
+    col=null;loaded=false;loans=[];status('Carregando seus registros…');render();
+    clearTimeout(timer);
+    timer=setTimeout(function(){if(!loaded)status('Ainda carregando… se demorar, verifique a conexão.',true)},10000);
+    sb.from('emp_registros').select('*').order('criado_em',{ascending:true}).then(function(res){
+      clearTimeout(timer);
+      if(res.error)throw res.error;
+      loans=(res.data||[]).map(fromRow);col=true;loaded=true;
+      status('Registros salvos na sua conta.');render();
+    }).catch(function(e){clearTimeout(timer);status('Não foi possível carregar os registros. Verifique a conexão e recarregue a página.',true);console.error(e)});
+  }
+
+  setAuthModo('entrar');
+  if(!sb){aMsg('O app não carregou por completo. Verifique a internet e recarregue a página.')}
+  else{sb.auth.getSession().then(function(r){if(r&&r.data&&r.data.session)mostrarApp(r.data.session)}).catch(function(e){console.error(e)})}
+})();
+</script>
+</body>
+</html>
