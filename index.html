@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Empréstimos</title>
 <meta name="theme-color" content="#0b6b52">
-<meta name="app-version" content="2026.12.09-2">
+<meta name="app-version" content="2026.12.09-3">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -38,7 +38,8 @@ button,input,select{font:inherit;color:inherit}
     <div class="f"><label for="aSobrenome">Sobrenome</label><input id="aSobrenome" autocomplete="family-name" maxlength="60" required></div>
     <div class="f"><label for="aSenha">Senha</label><input id="aSenha" type="password" autocomplete="current-password" maxlength="72" required></div>
     <label class="check"><input type="checkbox" id="aVer"> Mostrar senha</label>
-    <p class="note" id="aDica" hidden>Use pelo menos 6 caracteres e guarde bem a senha. Como a conta não usa e-mail, não dá para recuperar uma senha esquecida.</p>
+    <p class="note" id="aDica" hidden>Use pelo menos 8 caracteres, com letras e números, e uma senha que você não usa em outro lugar. Guarde bem: como a conta não usa e-mail, não dá para recuperar uma senha esquecida.</p>
+    <p class="note">Segurança: nunca passe sua senha para ninguém. Em aparelho de outra pessoa, toque em Sair ao terminar.</p>
     <p class="msg" id="aMsg" role="alert"></p>
     <button class="btn" type="submit" id="aBtn">Entrar</button>
   </form>
@@ -212,7 +213,7 @@ form{display:flex;flex-direction:column;gap:12px}
 <footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="vendor/supabase.js"></script>
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
@@ -436,7 +437,8 @@ form{display:flex;flex-direction:column;gap:12px}
     if(nome.length<2){aMsg('Digite seu nome.');return}
     if(sob.length<2){aMsg('Digite seu sobrenome.');return}
     if(slug(nome+' '+sob).length<3){aMsg('Use letras no nome e no sobrenome.');return}
-    if(senha.length<6){aMsg('A senha precisa ter pelo menos 6 caracteres.');return}
+    if(authModo==='criar'&&senha.length<8){aMsg('A senha precisa ter pelo menos 8 caracteres.');return}
+    if(!senha){aMsg('Digite sua senha.');return}
     aMsg('');$('aBtn').disabled=true;
     try{
       if(authModo==='criar')await criar(nome,sob,senha);
