@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Empréstimos</title>
 <meta name="theme-color" content="#0b6b52">
-<meta name="app-version" content="2026.12.09-6">
+<meta name="app-version" content="2026.12.09-7">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -34,8 +34,7 @@ button,input,select{font:inherit;color:inherit}
     <button type="button" role="tab" id="aCriar" data-a="criar" aria-selected="false">Criar conta</button>
   </div>
   <form id="authForm" novalidate>
-    <div class="f"><label for="aNome">Nome</label><input id="aNome" autocomplete="given-name" maxlength="40" required></div>
-    <div class="f"><label for="aSobrenome">Sobrenome</label><input id="aSobrenome" autocomplete="family-name" maxlength="60" required></div>
+    <div class="f"><label for="aNome">Nome e sobrenome</label><input id="aNome" autocomplete="name" maxlength="80" placeholder="Ex.: Maria Silva" required></div>
     <p class="note" id="aPergTxt" hidden></p>
     <div class="f" id="fPerg" hidden><label for="aPerg">Pergunta secreta <small>(para recuperar a senha)</small></label><input id="aPerg" autocomplete="off" maxlength="120" placeholder="Ex.: nome do meu primeiro cachorro"></div>
     <div class="f" id="fResp" hidden><label for="aResp" id="lResp">Resposta secreta</label><input id="aResp" autocomplete="off" maxlength="80"></div>
@@ -148,6 +147,7 @@ form{display:flex;flex-direction:column;gap:12px}
     <div class="tile"><span>Contas registradas</span><strong id="mContas">–</strong><small id="mContas7"></small></div>
     <div class="tile"><span>Acessos ao app</span><strong id="mVis">–</strong><small id="mVisDet"></small></div>
     <div class="tile"><span>Entradas com conta</span><strong id="mLog">–</strong><small id="mReg"></small></div>
+    <div class="tile"><span>Indicações</span><strong id="mInd">–</strong><small id="mAfi"></small></div>
     <div class="tile"><span>Lucro do app</span><strong id="mLucro">R$ 0,00</strong><small>Cobrança ainda não configurada</small></div>
   </div>
   <p class="msg" id="mMsg" role="alert"></p>
@@ -261,6 +261,26 @@ form{display:flex;flex-direction:column;gap:12px}
 .foot a{color:var(--accent);font-weight:600;text-decoration:none}
 .foot a:hover{text-decoration:underline}
 </style>
+<style>
+.ind .link-box{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ind .link-box input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.ind a.zapi{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 16px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}
+.ind .count strong{font-family:var(--display);font-size:1.3rem}
+</style>
+<section class="panel ind" id="indBox" aria-labelledby="hInd">
+  <h2 id="hInd">Indique o app</h2>
+  <div id="indOff">
+    <p class="note">Vire afiliado com um clique e ganhe um link só seu para convidar amigos. O app mostra quantos amigos criaram conta pelo seu link.</p>
+    <button class="btn" type="button" id="indBtn">Quero ser afiliado</button>
+  </div>
+  <div id="indOn" hidden>
+    <p class="count"><strong id="indN">0</strong> <span id="indNtxt">amigos criaram conta pelo seu link</span></p>
+    <div class="link-box"><input id="indLink" readonly aria-label="Seu link de indicação"><button class="sair" type="button" id="indCopiar">Copiar link</button></div>
+    <p><a class="zapi" id="indZap" target="_blank" rel="noopener">Compartilhar no WhatsApp</a></p>
+  </div>
+  <p class="msg" id="indMsg" role="alert"></p>
+</section>
+
 <footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
 </div>
 
@@ -509,10 +529,11 @@ form{display:flex;flex-direction:column;gap:12px}
   $('aVer').addEventListener('change',function(){$('aSenha').type=this.checked?'text':'password'});
   $('authForm').addEventListener('submit',async function(ev){
     ev.preventDefault();
-    var nome=$('aNome').value.trim(),sob=$('aSobrenome').value.trim(),senha=$('aSenha').value;
+    var cheio=$('aNome').value.trim().replace(/\s+/g,' '),esp=cheio.indexOf(' '),nome=esp>0?cheio.slice(0,esp):cheio,sob=esp>0?cheio.slice(esp+1):'',senha=$('aSenha').value;
     if(!sb){aMsg('O app não carregou por completo. Verifique a internet e recarregue a página.');return}
-    if(nome.length<2){aMsg('Digite seu nome.');return}
-    if(sob.length<2){aMsg('Digite seu sobrenome.');return}
+    if(nome.length<2){aMsg('Digite seu nome e sobrenome.');return}
+    if(sob.length<2){aMsg('Digite também o sobrenome, depois do nome.');return}
+    if(nome.length>40||sob.length>60){aMsg('Nome muito longo. Use o primeiro nome e um ou dois sobrenomes.');return}
     if(slug(nome+' '+sob).length<3){aMsg('Use letras no nome e no sobrenome.');return}
     var perg=$('aPerg').value.trim(),resp=$('aResp').value.trim(),nova=authModo==='criar'||authModo==='rec2';
     if(authModo==='criar'&&perg.length<3){aMsg('Escreva sua pergunta secreta.');return}
@@ -526,9 +547,11 @@ form{display:flex;flex-direction:column;gap:12px}
         $('aPergTxt').textContent='Sua pergunta secreta: '+r.pergunta;
         setAuthModo('rec2');
       }else{
-        if(authModo==='criar')await criar(nome,sob,senha,perg,resp);
+        var nova1=authModo==='criar';
+        if(nova1)await criar(nome,sob,senha,perg,resp);
         if(authModo==='rec2')await recuperar({acao:'redefinir',nome:nome,sobrenome:sob,resposta:resp,senha:senha});
         var sess=await entrar(nome,sob,senha);
+        if(nova1)await indicacaoDoLink();
         ['aSenha','aPerg','aResp'].forEach(function(k){$(k).value=''});mostrarApp(sess);
       }
     }catch(e){aMsg(erroAuth(e))}
@@ -551,13 +574,14 @@ form{display:flex;flex-direction:column;gap:12px}
   $('sair').addEventListener('click',function(){
     if(sb)sb.auth.signOut().catch(function(e){console.error(e)});
     loans=[];col=null;loaded=false;confirmId=null;clearTimeout(timer);
-    souMaster=false;$('bMaster').hidden=true;verMaster(false);$('app').hidden=true;$('recBox').hidden=true;$('auth').hidden=false;setAuthModo('entrar');
+    souMaster=false;$('bMaster').hidden=true;verMaster(false);mostrarInd(null);$('app').hidden=true;$('recBox').hidden=true;$('auth').hidden=false;setAuthModo('entrar');
   });
 
   function mostrarApp(sess){
     var md=(sess&&sess.user&&sess.user.user_metadata)||{};
     $('quem').textContent=md.nome?'Olá, '+md.nome:'';
     $('auth').hidden=true;$('app').hidden=false;$('recBox').hidden=true;
+    carregarInd(false);
     contar(true);master({acao:'sou'}).then(function(j){souMaster=!!(j&&j.master);$('bMaster').hidden=!souMaster}).catch(function(e){console.error(e)});
     if(sess&&sess.access_token)recuperar({acao:'status'},sess.access_token).then(function(r){if(r&&r.tem===false)$('recBox').hidden=false}).catch(function(e){console.error(e)});
     col=null;loaded=false;loans=[];status('Carregando seus registros…');render();
@@ -590,7 +614,7 @@ form{display:flex;flex-direction:column;gap:12px}
   function fmtQuando(iso){if(!iso)return 'nunca';var d=new Date(iso);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
   function verMaster(abrir){
     masterAberto=abrir;
-    $('master').hidden=!abrir;$('tabs').hidden=abrir;$('tiles').hidden=abrir;$('cols').hidden=abrir;
+    $('master').hidden=!abrir;$('indBox').hidden=abrir;$('tabs').hidden=abrir;$('tiles').hidden=abrir;$('cols').hidden=abrir;
     $('bMaster').textContent=abrir?'Voltar ao app':'Painel master';
     if(abrir)carregarMaster();
   }
@@ -601,11 +625,12 @@ form{display:flex;flex-direction:column;gap:12px}
       $('mContas').textContent=n(r.contas);$('mContas7').textContent='+'+n(r.contas_7d)+' nos últimos 7 dias';
       $('mVis').textContent=n(r.visitas_total);$('mVisDet').textContent=n(r.visitas_hoje)+' hoje · '+n(r.visitas_7d)+' em 7 dias';
       $('mLog').textContent=n(r.logins_total);$('mReg').textContent=n(r.registros)+' empréstimos e dívidas registrados';
+      $('mInd').textContent=n(r.indicacoes);$('mAfi').textContent=n(r.afiliados)+' afiliados';
       var ul=$('mUsers');ul.textContent='';
       (r.usuarios||[]).forEach(function(u){
         var li=el('li','mrow');
         li.appendChild(el('div','name',((u.nome||'')+' '+(u.sobrenome||'')).trim()||'(sem nome)'));
-        li.appendChild(el('div','meta','Conta criada em '+fmtQuando(u.criado_em)+' · último acesso: '+fmtQuando(u.ultimo_acesso)+' · '+n(u.registros)+' registros'));
+        li.appendChild(el('div','meta','Conta criada em '+fmtQuando(u.criado_em)+' · último acesso: '+fmtQuando(u.ultimo_acesso)+' · '+n(u.registros)+' registros'+(u.afiliado?' · afiliado, '+n(u.indicados)+' indicados':'')));
         var f=el('form');f.noValidate=true;f.hidden=true;
         var inp=el('input');inp.type='text';inp.maxLength=72;inp.autocomplete='off';inp.placeholder='Nova senha (mínimo 8 caracteres)';inp.setAttribute('aria-label','Nova senha para '+(u.nome||'usuário'));
         var ok=el('button','sair','Salvar nova senha');ok.type='submit';
@@ -627,6 +652,40 @@ form{display:flex;flex-direction:column;gap:12px}
   $('bMaster').addEventListener('click',function(){verMaster(!masterAberto)});
 
   setAuthModo('entrar');contar(false);
+
+  // Indicação: guarda o código do link (?ref=) e liga a conta nova ao afiliado.
+  function refGuardado(){try{return localStorage.getItem('empRef')||''}catch(e){return ''}}
+  (function(){
+    try{var m=/[?&]ref=([a-z0-9]{4,16})/i.exec(location.search);if(m)localStorage.setItem('empRef',m[1].toLowerCase())}catch(e){}
+    if(refGuardado()&&authModo==='entrar')setTimeout(function(){if(!$('auth').hidden&&authModo==='entrar')setAuthModo('criar')},0);
+  })();
+  async function indicacaoDoLink(){
+    var c=refGuardado();if(!c)return;
+    try{var r=await sb.rpc('emp_registrar_indicacao',{p_codigo:c});if(r.error)console.error(r.error)}catch(e){console.error(e)}
+    try{localStorage.removeItem('empRef')}catch(e){}
+  }
+  function mostrarInd(d){
+    var on=!!(d&&d.afiliado);
+    $('indOff').hidden=on;$('indOn').hidden=!on;$('indMsg').textContent='';
+    if(!on)return;
+    var link=location.origin+location.pathname+'?ref='+d.codigo,n=d.indicados||0;
+    $('indLink').value=link;$('indN').textContent=String(n);
+    $('indNtxt').textContent=n===1?'amigo criou conta pelo seu link':'amigos criaram conta pelo seu link';
+    $('indZap').href='https://wa.me/?text='+encodeURIComponent('Estou usando o Controle de Empréstimos para organizar quem me deve e o que eu devo. É grátis, cria sua conta aqui: '+link);
+  }
+  function carregarInd(criar){
+    return sb.rpc('emp_afiliado',{p_criar:!!criar}).then(function(r){
+      if(r.error)throw r.error;
+      mostrarInd(r.data);
+    }).catch(function(e){console.error(e);if(criar)$('indMsg').textContent='Não foi possível ativar agora. Tente de novo em instantes.'});
+  }
+  $('indBtn').addEventListener('click',function(){var b=this;b.disabled=true;carregarInd(true).then(function(){b.disabled=false})});
+  $('indCopiar').addEventListener('click',function(){
+    var b=this,inp=$('indLink'),ok=function(){b.textContent='Link copiado';setTimeout(function(){b.textContent='Copiar link'},2000)};
+    var manual=function(){inp.focus();inp.select();try{if(document.execCommand('copy'))ok()}catch(e){}};
+    try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(inp.value).then(ok,manual);else manual()}catch(e){manual()}
+  });
+
   if(!sb){aMsg('O app não carregou por completo. Verifique a internet e recarregue a página.')}
   else{sb.auth.getSession().then(function(r){if(r&&r.data&&r.data.session)mostrarApp(r.data.session)}).catch(function(e){console.error(e)})}
 })();
