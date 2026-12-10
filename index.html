@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Empréstimos</title>
 <meta name="theme-color" content="#0b6b52">
-<meta name="app-version" content="2026.12.10-1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Empréstimos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="app-version" content="2026.12.10-2">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -26,8 +33,19 @@ button,input,select{font:inherit;color:inherit}
 </style>
 </head>
 <body>
+<style>
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b6b52;color:#fff;font-family:var(--display);font-weight:700;font-size:1.3rem;text-align:center;padding:16px;animation:splashOut .35s ease .9s forwards}
+#splash img{width:112px;height:112px;border-radius:26px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand img{width:40px;height:40px;border-radius:10px;flex:none}
+.inst{align-self:center}
+#instBox{position:fixed;left:12px;right:12px;bottom:12px;z-index:40;max-width:520px;margin:0 auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#instBox ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+</style>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="112" height="112"><span>Controle de Empréstimos</span></div>
 <div class="wrap" id="auth" style="max-width:460px">
-<header class="top"><h1>Controle de Empréstimos</h1></header>
+<header class="top"><div class="brand"><img src="icon-192.png" alt="" width="40" height="40"><h1>Controle de Empréstimos</h1></div></header>
 <section class="panel" aria-label="Acesso">
   <div class="tabs" id="authTabs" role="tablist" aria-label="Entrar ou criar conta">
     <button type="button" role="tab" id="aEntrar" data-a="entrar" aria-selected="true">Entrar</button>
@@ -46,6 +64,7 @@ button,input,select{font:inherit;color:inherit}
     <button class="btn" type="submit" id="aBtn">Entrar</button>
     <button class="link" type="button" id="aEsqueci">Esqueci a senha</button>
   </form>
+  <button class="sair inst" type="button" data-inst hidden>Salvar app no celular</button>
 </section>
 <footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
 </div>
@@ -65,8 +84,8 @@ button,input,select{font:inherit;color:inherit}
 .link{align-self:center;min-height:40px;padding:6px 10px;border:0;background:none;color:var(--accent);font-weight:600;text-decoration:underline;cursor:pointer}
 </style>
 <header class="top">
-  <h1>Controle de Empréstimos</h1>
-  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" id="bMaster" hidden>Painel master</button><button type="button" class="sair" id="sair">Sair</button></div>
+  <div class="brand"><img src="icon-192.png" alt="" width="40" height="40"><h1>Controle de Empréstimos</h1></div>
+  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" data-inst hidden>Salvar app no celular</button><button type="button" class="sair" id="bMaster" hidden>Painel master</button><button type="button" class="sair" id="sair">Sair</button></div>
 </header>
 <div class="status" id="status" role="status">Carregando seus registros…</div>
 <section class="panel" id="recBox" aria-labelledby="hRec" hidden>
@@ -285,6 +304,11 @@ form{display:flex;flex-direction:column;gap:12px}
 <footer class="foot"><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></footer>
 </div>
 
+<section class="panel" id="instBox" role="dialog" aria-labelledby="hInst" hidden>
+  <h2 id="hInst">Salvar o app no celular</h2>
+  <ol id="instPassos"></ol>
+  <button class="btn" type="button" id="instFechar">Entendi</button>
+</section>
 <script src="vendor/supabase.js"></script>
 <script>
 (function(){
@@ -684,6 +708,33 @@ form{display:flex;flex-direction:column;gap:12px}
     }).catch(function(e){console.error(e);$('mMsg').textContent='Não foi possível carregar o painel. Verifique a conexão.'});
   }
   $('bMaster').addEventListener('click',function(){verMaster(!masterAberto)});
+
+  // Abertura com o logo e botão de salvar o app na tela inicial.
+  setTimeout(function(){var sp=$('splash');if(sp&&sp.parentNode)sp.parentNode.removeChild(sp)},1400);
+  var promptInstalar=null;
+  function jaInstalado(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}catch(e){return false}}
+  function botoesInst(mostrar){[].forEach.call(document.querySelectorAll('[data-inst]'),function(b){b.hidden=!mostrar})}
+  botoesInst(!jaInstalado());
+  window.addEventListener('beforeinstallprompt',function(ev){ev.preventDefault();promptInstalar=ev;botoesInst(true)});
+  window.addEventListener('appinstalled',function(){promptInstalar=null;botoesInst(false);$('instBox').hidden=true});
+  function passosInst(){
+    var ua=navigator.userAgent||'',ios=/iphone|ipad|ipod/i.test(ua)||(/macintosh/i.test(ua)&&navigator.maxTouchPoints>1),android=/android/i.test(ua);
+    var iosP=['No iPhone, abra este site no Safari.','Toque no botão Compartilhar (o quadrado com a seta para cima).','Escolha "Adicionar à Tela de Início" e confirme em "Adicionar".'];
+    var andP=['No Android, abra este site no Chrome.','Toque no menu de três pontinhos, no canto de cima.','Escolha "Adicionar à tela inicial" ou "Instalar app" e confirme.'];
+    var pcP=['No computador, use o Chrome ou o Edge.','Clique no ícone de instalar, no fim da barra de endereço, ou abra o menu do navegador.','Escolha "Instalar Controle de Empréstimos".'];
+    return ios?iosP:android?andP:pcP;
+  }
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest&&ev.target.closest('[data-inst]');if(!b)return;
+    if(promptInstalar){
+      var p=promptInstalar;promptInstalar=null;
+      try{p.prompt();if(p.userChoice)p.userChoice.catch(function(){})}catch(e){console.error(e)}
+      return;
+    }
+    var ol=$('instPassos');ol.textContent='';passosInst().forEach(function(t){ol.appendChild(el('li','',t))});
+    $('instBox').hidden=false;$('instFechar').focus();
+  });
+  $('instFechar').addEventListener('click',function(){$('instBox').hidden=true});
 
   setAuthModo('entrar');contar(false);
 
