@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Empréstimos</title>
 <meta name="theme-color" content="#0b6b52">
-<meta name="app-version" content="2026.12.09-7">
+<meta name="app-version" content="2026.12.10-1">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -211,6 +211,7 @@ form{display:flex;flex-direction:column;gap:12px}
     <div class="total" aria-live="polite"><span id="totalLab">Valor a ser pago</span><strong id="totalVal">R$ 0,00</strong></div>
     <p class="msg" id="msg" role="alert"></p>
     <button class="btn" type="submit" id="salvar">Registrar empréstimo</button>
+    <button class="sair" type="button" id="cancelEdit" hidden>Cancelar edição</button>
   </form>
 </section>
 
@@ -295,7 +296,7 @@ form{display:flex;flex-direction:column;gap:12px}
   function tipo(l){return l.tipo==='devo'?'devo':'receber'}
   function temJuros(){return modo==='receber'||$('jSim').checked}
   function setModo(m){
-    modo=m;confirmId=null;filtro='abertos';var t=T[m];
+    modo=m;confirmId=null;editId=null;$('cancelEdit').hidden=true;filtro='abertos';var t=T[m];
     $('tabRec').setAttribute('aria-selected',m==='receber'?'true':'false');$('tabDev').setAttribute('aria-selected',m==='devo'?'true':'false');
     $('hNovo').textContent=t.novo;$('lNome').textContent=t.nome;$('lValor').textContent=t.valor;$('lData').textContent=t.data;$('salvar').textContent=t.btn;$('hLista').textContent=t.lista;
     $('lEmp').textContent=t.emp;$('lRec').textContent=t.rec;$('lAtr').textContent=t.atr;$('lPago').textContent=t.pago;
@@ -378,6 +379,7 @@ form{display:flex;flex-direction:column;gap:12px}
         if(!l.pago&&tipo(l)==='receber'&&l.zap){
           var z=el('a','zap','Cobrar no WhatsApp');z.href=linkZap(l);z.target='_blank';z.rel='noopener';a.appendChild(z);
         }
+        var ed=el('button','','Editar');ed.type='button';ed.onclick=function(){editar(l)};a.appendChild(ed);
         a.appendChild(x);
       }
       li.appendChild(a);ul.appendChild(li);
@@ -435,6 +437,35 @@ form{display:flex;flex-direction:column;gap:12px}
     }).catch(fail);
   }
 
+
+  var editId=null;
+  function limparForm(){
+    ['nome','cpf','zap','endereco','garantia','garOutro','valor','taxa','venc'].forEach(function(k){$(k).value=''});
+    $('fGarOutro').hidden=true;dataEdit=false;editId=null;$('cancelEdit').hidden=true;$('msg').textContent='';
+    $('hNovo').textContent=T[modo].novo;$('salvar').textContent=T[modo].btn;
+  }
+  function editar(l){
+    if(tipo(l)!==modo)setModo(tipo(l));
+    confirmId=null;editId=l.id;
+    $('nome').value=l.nome||'';$('cpf').value=l.cpf||'';$('zap').value=l.zap||'';$('endereco').value=l.endereco||'';
+    $('valor').value=String(l.valor).replace('.',',');
+    dataEdit=true;$('data').value=l.data;$('venc').value=l.vencimento;
+    var comJuros=l.taxa>0;
+    $('jSim').checked=comJuros;$('jNao').checked=!comJuros;$('boxJuros').hidden=!temJuros();
+    $('taxa').value=comJuros?String(l.taxa).replace('.',','):'';
+    var pr=document.querySelector('input[name=periodo][value="'+(l.periodo||'mensal')+'"]');if(pr)pr.checked=true;
+    $('regime').value=l.regime||'simples';
+    $('fJuros').checked=l.forma==='juros';$('fTotal').checked=l.forma!=='juros';
+    var g=l.garantia||'',ops=[].map.call($('garantia').options,function(o){return o.value});
+    if(!g||ops.indexOf(g)>-1&&g!=='outros'){$('garantia').value=g;$('garOutro').value='';$('fGarOutro').hidden=true}
+    else{$('garantia').value='outros';$('garOutro').value=g;$('fGarOutro').hidden=false}
+    $('hNovo').textContent=modo==='devo'?'Editar dívida':'Editar empréstimo';$('salvar').textContent='Salvar alterações';$('cancelEdit').hidden=false;$('msg').textContent='';
+    preview();render();
+    try{$('hNovo').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){$('hNovo').scrollIntoView()}
+    $('nome').focus({preventScroll:true});
+  }
+  $('cancelEdit').addEventListener('click',function(){limparForm();preview()});
+
   $('form').addEventListener('submit',function(ev){
     ev.preventDefault();
     var nome=$('nome').value.trim(),v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,hoje=hojeISO(),hj=(dataEdit&&$('data').value)?$('data').value:hoje,cpf=modo==='receber'?$('cpf').value.trim():'',zap=modo==='receber'?$('zap').value.replace(/\D/g,''):'',m='';
@@ -449,12 +480,15 @@ form{display:flex;flex-direction:column;gap:12px}
     else if(dias(hj,ve)<0)m='A data de pagamento não pode ser antes da data do empréstimo.';
     else if(col===null)m='Aguarde, ainda carregando seus registros.';
     $('msg').textContent=m;if(m)return;
+    var orig=editId?loans.filter(function(x){return x.id===editId})[0]:null;
     var l={tipo:modo,id:uuid(),nome:nome,cpf:cpf,zap:zap,garantia:$('garantia').value==='outros'?$('garOutro').value.trim():$('garantia').value,endereco:modo==='receber'?$('endereco').value.trim():'',valor:Math.round(v*100)/100,data:hj,criadoEm:Date.now(),
       periodo:document.querySelector('input[name=periodo]:checked').value,taxa:t,regime:$('regime').value,vencimento:ve,pago:false,pagoEm:null,valorPago:null,forma:(temJuros()&&$('fJuros').checked&&t>0)?'juros':'total',base:null,jurosRecebidos:0};
+    if(orig){l.id=orig.id;l.pago=orig.pago;l.pagoEm=orig.pagoEm;l.valorPago=orig.valorPago;l.jurosRecebidos=orig.jurosRecebidos||0;l.base=(l.forma==='juros'&&orig.base&&dias(hj,orig.base)>=0)?orig.base:null}
+    var eraEdicao=!!orig;
     $('salvar').disabled=true;
     save(l).then(function(){
-      ['nome','cpf','zap','endereco','garantia','garOutro','valor','taxa','venc'].forEach(function(k){$(k).value=''});$('fGarOutro').hidden=true;dataEdit=false;
-      filtro='abertos';syncFilters();preview();render();
+      ['nome','cpf','zap','endereco','garantia','garOutro','valor','taxa','venc'].forEach(function(k){$(k).value=''});limparForm();
+      if(!eraEdicao)filtro='abertos';syncFilters();preview();render();
     }).catch(fail).then(function(){$('salvar').disabled=false});
   });
   ['valor','taxa','venc','regime'].forEach(function(k){$(k).addEventListener('input',preview)});
