@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Empréstimos | Saiba quem te deve, quanto e quando</title>
+<meta name="description" content="App grátis para anotar o dinheiro que você emprestou. Calcula os juros sozinho, avisa o que venceu e deixa a cobrança pronta no WhatsApp.">
+<meta name="theme-color" content="#0b6b52">
+<meta property="og:title" content="Controle de Empréstimos: saiba quem te deve, quanto e quando">
+<meta property="og:description" content="Anote cada empréstimo em segundos. O app calcula os juros, avisa o que venceu e deixa a cobrança pronta no WhatsApp. Grátis.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://emprestimoa.netlify.app/icon-512.png">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plano: página de venda em uma coluna. Topo verde com promessa + botão + celular de exemplo; depois dor, recursos, passos, segurança, dúvidas e chamada final. Botão fixo no rodapé do celular. */
+:root{--green:#0b6b52;--green-d:#064a38;--mint:#d9f3e8;--ink:#12211b;--muted:#55675f;--bg:#f4f7f5;--card:#ffffff;--line:#d9e2dd;--warn:#a05a00;--bad:#b3261e;
+--display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;color-scheme:light;overflow-wrap:anywhere;padding-bottom:84px}
+@media (min-width:760px){body{padding-bottom:0}}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.12;letter-spacing:-.01em}
+p{margin:0}
+img{max-width:100%}
+a{color:inherit}
+:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:14px 26px;border-radius:14px;font-family:var(--display);font-weight:800;font-size:1.1rem;text-decoration:none;text-align:center;transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-2px)}
+.btn.light{background:#ffffff;color:var(--green-d);box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.btn.dark{background:var(--green);color:#fff;box-shadow:0 10px 26px rgba(11,107,82,.3)}
+.sub{font-size:.9rem;opacity:.9}
+section{padding:56px 0}
+.sec-title{font-size:clamp(1.6rem,5vw,2.3rem);margin-bottom:10px}
+.sec-lead{color:var(--muted);max-width:62ch;margin-bottom:28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(160deg,var(--green) 0%,var(--green-d) 100%);color:#fff;padding:22px 0 56px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:36px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:1.05rem;text-decoration:none;min-width:0}
+.brand img{width:40px;height:40px;border-radius:10px;flex:none}
+.nav a.in{font-weight:600;text-decoration:underline;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:center}
+@media (min-width:860px){.hero-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
+.tag{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:600;margin-bottom:16px}
+.hero h1{font-size:clamp(2.2rem,8.5vw,3.7rem);font-weight:800}
+.hero .lead{font-size:clamp(1.05rem,3.6vw,1.25rem);margin:18px 0 26px;max-width:52ch;opacity:.95}
+.cta-row{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ticks{list-style:none;margin:22px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.95rem}
+.ticks li::before{content:"✓";font-weight:700;margin-right:6px;color:#9df0cf}
+.phone{justify-self:center;width:min(100%,330px);background:#0c1512;border-radius:36px;padding:12px;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.screen{background:var(--bg);border-radius:26px;padding:14px;color:var(--ink);display:flex;flex-direction:column;gap:10px}
+.s-top{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:800;font-size:.95rem}
+.s-top img{width:28px;height:28px;border-radius:7px}
+.s-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.s-tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.s-tile span{display:block;font-size:.68rem;color:var(--muted)}
+.s-tile b{font-family:var(--display);font-size:1rem}
+.s-tile.late b{color:var(--bad)}
+.s-card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--warn);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.s-card.late{border-left-color:var(--bad)}
+.s-row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.s-name{font-weight:600}
+.s-pill{font-size:.66rem;font-weight:700;background:#eef2f0;border-radius:999px;padding:2px 8px;color:var(--warn);white-space:nowrap}
+.late .s-pill{color:var(--bad)}
+.s-meta{font-size:.72rem;color:var(--muted)}
+.s-val{font-family:var(--display);font-weight:800;font-size:1.05rem}
+.s-zap{background:var(--green);color:#fff;border-radius:8px;font-size:.78rem;font-weight:600;padding:7px 10px;text-align:center}
+.s-note{font-size:.66rem;color:var(--muted);text-align:center}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <nav class="nav" aria-label="Topo">
+      <a class="brand" href="../" data-cta><img src="../icon-192.png" alt="" width="40" height="40"><span>Controle de Empréstimos</span></a>
+      <a class="in" href="../" data-cta>Já tenho conta</a>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <span class="tag">Grátis · Funciona no celular</span>
+        <h1>Nunca mais esqueça quem te deve.</h1>
+        <p class="lead">Anote cada empréstimo em segundos. O app calcula os juros sozinho, mostra o que venceu e deixa a mensagem de cobrança pronta no WhatsApp.</p>
+        <div class="cta-row">
+          <a class="btn light" href="../" data-cta>Criar minha conta grátis</a>
+          <span class="sub">Só nome e senha. Leva menos de 1 minuto.</span>
+        </div>
+        <ul class="ticks">
+          <li>Sem baixar nada</li>
+          <li>Sem e-mail</li>
+          <li>Seus dados só você vê</li>
+        </ul>
+      </div>
+      <div class="phone" aria-label="Exemplo da tela do app">
+        <div class="screen">
+          <div class="s-top"><img src="../icon-192.png" alt="" width="28" height="28">Me devem</div>
+          <div class="s-tiles">
+            <div class="s-tile"><span>A receber</span><b>R$ 1.160,00</b></div>
+            <div class="s-tile late"><span>Atrasados</span><b>R$ 610,00</b></div>
+          </div>
+          <div class="s-card late">
+            <div class="s-row"><span class="s-name">Carlos</span><span class="s-pill">Atrasado 36 dias</span></div>
+            <div class="s-meta">R$ 500,00 · 10% ao mês · garantia: celular</div>
+            <div class="s-row"><span class="s-meta">Valor hoje, com atraso</span><span class="s-val">R$ 610,00</span></div>
+            <div class="s-zap">Cobrar no WhatsApp</div>
+          </div>
+          <div class="s-card">
+            <div class="s-row"><span class="s-name">Juliana</span><span class="s-pill">Vence em 3 dias</span></div>
+            <div class="s-meta">R$ 500,00 · 10% ao mês</div>
+            <div class="s-row"><span class="s-meta">Valor a ser pago</span><span class="s-val">R$ 550,00</span></div>
+          </div>
+          <p class="s-note">Exemplo ilustrativo, com nomes e valores inventados.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<style>
+.pain{background:#fff}
+.pain-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.pain-list li{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+.pain-list b{display:block;font-family:var(--display);font-size:1.1rem;margin-bottom:4px}
+.pain-list span{color:var(--muted)}
+</style>
+<section class="pain">
+  <div class="wrap">
+    <h2 class="sec-title">Emprestar é fácil. Difícil é lembrar e cobrar.</h2>
+    <p class="sec-lead">Se você já passou por alguma dessas, o app foi feito para você.</p>
+    <ul class="pain-list">
+      <li><b>"Quanto era mesmo?"</b><span>O valor estava num papel, numa conversa antiga ou só na cabeça.</span></li>
+      <li><b>"Já venceu faz tempo..."</b><span>A data passou e ninguém lembrou. Nem você, nem quem pegou.</span></li>
+      <li><b>"Fico sem jeito de cobrar."</b><span>Falta a mensagem certa, com o valor certo, na hora certa.</span></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.feat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:6px}
+.feat .ic{width:44px;height:44px;border-radius:12px;background:var(--mint);color:var(--green-d);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:1.2rem}
+.feat h3{font-size:1.15rem}
+.feat p{color:var(--muted);font-size:.97rem}
+.mid-cta{margin-top:30px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+</style>
+<section id="recursos">
+  <div class="wrap">
+    <h2 class="sec-title">Tudo que você precisa para não perder dinheiro emprestado</h2>
+    <p class="sec-lead">Simples o bastante para usar na hora, completo o bastante para você confiar.</p>
+    <div class="feat-grid">
+      <div class="feat"><div class="ic">%</div><h3>Juros calculados sozinhos</h3><p>Escolha diário, semanal ou mensal e a porcentagem. O valor a pagar aparece na hora, sem calculadora.</p></div>
+      <div class="feat"><div class="ic">!</div><h3>Atrasos à vista</h3><p>O que venceu fica em destaque, com os dias de atraso e o valor atualizado até hoje.</p></div>
+      <div class="feat"><div class="ic">W</div><h3>Cobrança pronta no WhatsApp</h3><p>Um toque abre a conversa com a mensagem já escrita: valor, vencimento e atraso. Você só envia.</p></div>
+      <div class="feat"><div class="ic">$</div><h3>Só os juros ou tudo</h3><p>A pessoa paga só os juros e o capital continua? O app registra o pagamento e renova o prazo.</p></div>
+      <div class="feat"><div class="ic">G</div><h3>Garantia e endereço</h3><p>Anote o que ficou de garantia, como documento de carro, moto ou celular, e o endereço de quem pegou.</p></div>
+      <div class="feat"><div class="ic">2</div><h3>Me devem e Eu devo</h3><p>Duas cadernetas no mesmo lugar: o que você tem a receber e o que você mesmo precisa pagar.</p></div>
+    </div>
+    <div class="mid-cta">
+      <a class="btn dark" href="../" data-cta>Quero organizar meus empréstimos</a>
+      <span class="sub" style="color:var(--muted)">Grátis. Sem cartão, sem e-mail.</span>
+    </div>
+  </div>
+</section>
+
+<style>
+.steps{background:#fff}
+.step-list{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.step-list li{counter-increment:s;border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--bg)}
+.step-list li::before{content:counter(s);display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;font-family:var(--display);font-weight:800;margin-bottom:10px}
+.step-list b{display:block;font-family:var(--display);font-size:1.1rem;margin-bottom:4px}
+.step-list span{color:var(--muted)}
+</style>
+<section class="steps">
+  <div class="wrap">
+    <h2 class="sec-title">Comece em 3 passos</h2>
+    <p class="sec-lead">Do cadastro ao primeiro empréstimo anotado em menos de dois minutos.</p>
+    <ol class="step-list">
+      <li><b>Crie sua conta</b><span>Só nome, sobrenome e uma senha. Não precisa de e-mail.</span></li>
+      <li><b>Anote o empréstimo</b><span>Nome da pessoa, valor, juros e data de pagamento. Dá para registrar empréstimos antigos também.</span></li>
+      <li><b>Acompanhe e cobre</b><span>Veja o total a receber, o que atrasou e mande a cobrança pelo WhatsApp.</span></li>
+    </ol>
+  </div>
+</section>
+
+<style>
+.safe-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:center}
+@media (min-width:860px){.safe-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.safe-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.safe-list li{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--green);border-radius:12px;padding:14px 16px}
+.safe-list b{display:block}
+.safe-list span{color:var(--muted);font-size:.97rem}
+.install{background:var(--mint);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:10px}
+.install img{width:72px;height:72px;border-radius:18px}
+.install h3{font-size:1.3rem}
+.install p{color:#1d3a30}
+</style>
+<section>
+  <div class="wrap safe-grid">
+    <div>
+      <h2 class="sec-title">Seus registros são só seus</h2>
+      <p class="sec-lead">Dinheiro é assunto particular. O app foi montado para respeitar isso.</p>
+      <ul class="safe-list">
+        <li><b>Cada conta vê só o que é dela</b><span>Os empréstimos que você anota ficam ligados à sua conta e não aparecem para outros usuários.</span></li>
+        <li><b>Senha protegida</b><span>A senha fica guardada de forma cifrada. Ninguém consegue ler.</span></li>
+        <li><b>Esqueceu a senha?</b><span>Você recupera com a pergunta secreta que criou no cadastro.</span></li>
+      </ul>
+    </div>
+    <div class="install">
+      <img src="../icon-192.png" alt="Ícone do app" width="72" height="72">
+      <h3>Fica na tela do seu celular, como um app</h3>
+      <p>Não precisa de loja de aplicativos. Abra o site, toque em "Salvar app no celular" e o ícone aparece na sua tela inicial. Funciona em iPhone e Android.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.faq{background:#fff}
+.faq details{border:1px solid var(--line);border-radius:12px;padding:0 16px;background:var(--bg);margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:600;padding:16px 0;min-height:52px;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-family:var(--display);font-size:1.4rem;color:var(--green);flex:none}
+.faq details[open] summary::after{content:"−"}
+.faq details p{color:var(--muted);padding:0 0 16px}
+</style>
+<section class="faq">
+  <div class="wrap" style="max-width:780px">
+    <h2 class="sec-title">Dúvidas comuns</h2>
+    <p class="sec-lead">O que as pessoas perguntam antes de começar.</p>
+    <details><summary>É grátis mesmo?</summary><p>Sim. Hoje o app é gratuito para criar conta e registrar seus empréstimos.</p></details>
+    <details><summary>Preciso baixar alguma coisa?</summary><p>Não. Ele abre direto no navegador do celular ou do computador. Se quiser, você salva o atalho na tela inicial e usa como um aplicativo.</p></details>
+    <details><summary>A pessoa que me deve precisa ter o app?</summary><p>Não. Só você usa. A cobrança chega para ela como uma mensagem normal no WhatsApp, enviada do seu número.</p></details>
+    <details><summary>Posso registrar empréstimos antigos?</summary><p>Pode. É só trocar a data do empréstimo. O app calcula os juros desde aquele dia e já mostra se está atrasado.</p></details>
+    <details><summary>E se eu esquecer a senha?</summary><p>No cadastro você cria uma pergunta secreta. Com a resposta, você define uma senha nova em "Esqueci a senha".</p></details>
+  </div>
+</section>
+
+<style>
+.final{background:linear-gradient(160deg,var(--green) 0%,var(--green-d) 100%);color:#fff;text-align:center}
+.final h2{font-size:clamp(1.8rem,6.5vw,2.8rem);font-weight:800}
+.final p{margin:14px auto 24px;max-width:48ch;opacity:.95}
+.final .cta-row{align-items:center}
+footer{padding:26px 0 30px;text-align:center;color:var(--muted);font-size:.85rem;display:flex;flex-direction:column;gap:8px}
+footer a{color:var(--green);font-weight:600;text-decoration:none}
+footer .legal{max-width:70ch;margin:0 auto}
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex}
+.sticky .btn{flex:1;min-height:52px}
+@media (min-width:760px){.sticky{display:none}}
+</style>
+<section class="final">
+  <div class="wrap">
+    <h2>Comece hoje a saber, de verdade, quanto te devem.</h2>
+    <p>Cada dia sem anotar é um valor a mais para esquecer. Crie sua conta agora e registre o primeiro empréstimo.</p>
+    <div class="cta-row">
+      <a class="btn light" href="../" data-cta>Criar minha conta grátis</a>
+      <span class="sub">Só nome e senha. Leva menos de 1 minuto.</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p class="legal">O Controle de Empréstimos é uma ferramenta de organização pessoal. Ele não empresta dinheiro nem faz cobranças por você. Quem empresta é responsável por respeitar a lei, inclusive os limites legais de juros.</p>
+    <p><a href="https://www.safyratecnologia.com.br" target="_blank" rel="noopener">App feito por Safyra Tecnologia · www.safyratecnologia.com.br</a></p>
+  </div>
+</footer>
+
+<div class="sticky"><a class="btn dark" href="../" data-cta>Criar minha conta grátis</a></div>
+
+<script>
+// Mantém o código de indicação (?ref=) nos botões que levam ao app.
+(function(){
+  try{
+    var m=/[?&]ref=([a-z0-9]{4,16})/i.exec(location.search);
+    if(!m)return;
+    [].forEach.call(document.querySelectorAll('[data-cta]'),function(a){a.setAttribute('href','../?ref='+m[1].toLowerCase())});
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

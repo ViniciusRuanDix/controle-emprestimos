@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Empréstimos">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="2026.12.10-2">
+<meta name="app-version" content="2026.12.10-3">
 <meta name="description" content="Controle de empréstimos e dívidas com cálculo de juros e cobrança por WhatsApp.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -85,7 +85,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <header class="top">
   <div class="brand"><img src="icon-192.png" alt="" width="40" height="40"><h1>Controle de Empréstimos</h1></div>
-  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" data-inst hidden>Salvar app no celular</button><button type="button" class="sair" id="bMaster" hidden>Painel master</button><button type="button" class="sair" id="sair">Sair</button></div>
+  <div class="who"><span id="quem"></span><span id="hoje"></span><button type="button" class="sair" data-inst hidden>Salvar app no celular</button><button type="button" class="sair" id="bSom">Som: ligado</button><button type="button" class="sair" id="bMaster" hidden>Painel master</button><button type="button" class="sair" id="sair">Sair</button></div>
 </header>
 <div class="status" id="status" role="status">Carregando seus registros…</div>
 <section class="panel" id="recBox" aria-labelledby="hRec" hidden>
@@ -491,7 +491,7 @@ form{display:flex;flex-direction:column;gap:12px}
   $('cancelEdit').addEventListener('click',function(){limparForm();preview()});
 
   $('form').addEventListener('submit',function(ev){
-    ev.preventDefault();
+    ev.preventDefault();destravarSom();
     var nome=$('nome').value.trim(),v=num($('valor').value),t=temJuros()?num($('taxa').value):0,ve=$('venc').value,hoje=hojeISO(),hj=(dataEdit&&$('data').value)?$('data').value:hoje,cpf=modo==='receber'?$('cpf').value.trim():'',zap=modo==='receber'?$('zap').value.replace(/\D/g,''):'',m='';
     if(!nome)m=T[modo].eNome;
     else if(cpf&&cpf.replace(/\D/g,'').length!==11)m='O CPF precisa ter 11 números, ou deixe em branco.';
@@ -512,6 +512,7 @@ form{display:flex;flex-direction:column;gap:12px}
     $('salvar').disabled=true;
     save(l).then(function(){
       ['nome','cpf','zap','endereco','garantia','garOutro','valor','taxa','venc'].forEach(function(k){$(k).value=''});limparForm();
+      if(!eraEdicao)tocarDinheiro();
       if(!eraEdicao)filtro='abertos';syncFilters();preview();render();
     }).catch(fail).then(function(){$('salvar').disabled=false});
   });
@@ -586,7 +587,7 @@ form{display:flex;flex-direction:column;gap:12px}
   $('authTabs').addEventListener('click',function(ev){var b=ev.target.closest('button');if(b)setAuthModo(b.dataset.a)});
   $('aVer').addEventListener('change',function(){$('aSenha').type=this.checked?'text':'password'});
   $('authForm').addEventListener('submit',async function(ev){
-    ev.preventDefault();
+    ev.preventDefault();destravarSom();
     var cheio=$('aNome').value.trim().replace(/\s+/g,' '),esp=cheio.indexOf(' '),nome=esp>0?cheio.slice(0,esp):cheio,sob=esp>0?cheio.slice(esp+1):'',senha=$('aSenha').value;
     if(!sb){aMsg('O app não carregou por completo. Verifique a internet e recarregue a página.');return}
     if(nome.length<2){aMsg('Digite seu nome e sobrenome.');return}
@@ -638,7 +639,7 @@ form{display:flex;flex-direction:column;gap:12px}
   function mostrarApp(sess){
     var md=(sess&&sess.user&&sess.user.user_metadata)||{};
     $('quem').textContent=md.nome?'Olá, '+md.nome:'';
-    $('auth').hidden=true;$('app').hidden=false;$('recBox').hidden=true;
+    $('auth').hidden=true;$('app').hidden=false;$('recBox').hidden=true;tocarDinheiro();
     carregarInd(false);
     contar(true);master({acao:'sou'}).then(function(j){souMaster=!!(j&&j.master);$('bMaster').hidden=!souMaster}).catch(function(e){console.error(e)});
     if(sess&&sess.access_token)recuperar({acao:'status'},sess.access_token).then(function(r){if(r&&r.tem===false)$('recBox').hidden=false}).catch(function(e){console.error(e)});
@@ -708,6 +709,34 @@ form{display:flex;flex-direction:column;gap:12px}
     }).catch(function(e){console.error(e);$('mMsg').textContent='Não foi possível carregar o painel. Verifique a conexão.'});
   }
   $('bMaster').addEventListener('click',function(){verMaster(!masterAberto)});
+
+  // Som de dinheiro (feito no próprio aparelho, sem arquivo de áudio). Dá para desligar no botão Som.
+  var somOn=true,actx=null;
+  try{somOn=localStorage.getItem('empSom')!=='0'}catch(e){}
+  function destravarSom(){
+    if(!somOn)return;
+    try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=actx||new AC();if(actx.state==='suspended')actx.resume()}catch(e){}
+  }
+  function tocarDinheiro(){
+    if(!somOn)return;
+    try{
+      destravarSom();if(!actx)return;
+      var t=actx.currentTime+0.03;
+      var sino=function(f,at,dur,vol){
+        var o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+0.008);g.gain.exponentialRampToValueAtTime(0.0001,at+dur);
+        o.connect(g);g.connect(actx.destination);o.start(at);o.stop(at+dur+0.03);
+      };
+      var len=Math.floor(actx.sampleRate*0.06),buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+      for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+      var n=actx.createBufferSource(),hp=actx.createBiquadFilter(),ng=actx.createGain();
+      n.buffer=buf;hp.type='highpass';hp.frequency.value=2500;ng.gain.value=0.18;n.connect(hp);hp.connect(ng);ng.connect(actx.destination);n.start(t);
+      sino(2093,t+0.07,0.5,0.22);sino(3136,t+0.07,0.45,0.12);sino(2637,t+0.19,0.7,0.2);sino(3951,t+0.19,0.6,0.1);
+    }catch(e){}
+  }
+  function rotuloSom(){$('bSom').textContent=somOn?'Som: ligado':'Som: desligado';$('bSom').setAttribute('aria-pressed',somOn?'true':'false')}
+  $('bSom').addEventListener('click',function(){somOn=!somOn;try{localStorage.setItem('empSom',somOn?'1':'0')}catch(e){}rotuloSom();if(somOn)tocarDinheiro()});
+  rotuloSom();
 
   // Abertura com o logo e botão de salvar o app na tela inicial.
   setTimeout(function(){var sp=$('splash');if(sp&&sp.parentNode)sp.parentNode.removeChild(sp)},1400);
